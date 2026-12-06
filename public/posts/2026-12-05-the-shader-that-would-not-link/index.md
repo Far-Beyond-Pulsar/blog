@@ -23,6 +23,16 @@ The pictures in this post are not from the phone. They are high resolution captu
 
 A modern renderer builds many pipelines before it draws its first frame. A pipeline is a set of shader stages together with the fixed state they run with, and creating one is the moment the GPU driver compiles the portable shader code into instructions for its own hardware. Pulsar's default deferred pipeline creates several hundred of them. On the phone, somewhere in that list, one creation call failed, and everything after it was lost with it.
 
+Here is the whole failure as the phone logged it, from one launch. The first two lines are the driver's, the third is the engine's, and all three land within the same millisecond:
+
+```text
+13:15:37.547 AdrenoVK-0: Failed to link shaders.
+13:15:37.547 AdrenoVK-0: Pipeline create failed
+13:15:37.547 PulsarGame: ERROR engine_backend::services::device_loss: GPU device lost reason=Unknown Unexpected error variant (driver implementation is at fault)
+```
+
+The "Unknown" is wgpu's, not the driver's, and it is the only label the failure got.
+
 What the screen reported was a lost device, which sent us looking in the wrong direction for a while. Nothing had crashed on the GPU. No dispatch had hung and no memory had been read out of bounds, because at that point nothing had been submitted at all. The failure was in pipeline creation. We render through [wgpu](https://github.com/gfx-rs/wgpu), and its Vulkan backend treats an unexpected result from that call as a lost device. It also discards the result code on the way, unless a debugging feature called `internal_error_panic` is turned on. So the one number that would have told us what kind of failure this was never reached our log.
 
 Recovery then made things worse. After losing a device the engine tries to make a new one, and on the phone that path ran into two further errors, a swapchain semaphore that was still in use and a buffer that could no longer be mapped at creation, and panicked. Those are real bugs in our recovery path and they are separate from this one, but they meant the log ended in a stack of failures with the original one buried at the top.
@@ -34,6 +44,22 @@ The first thing to fix was that we did not know which pipeline had failed. We ad
 The editor was a large help here. Pulsar's editor hosts a small [Model Context Protocol](https://modelcontextprotocol.io) server on the local machine, and one of its tools queries the live log. The Android platform plugin streams the phone's log into that same buffer, so every run could be searched from the desk without copying files around.
 
 The first run named a compute shader from the sky: the pass that builds the cloud shadow map. Three other compiles were running at the same time. Then the engine made a second device and compiled the whole list again, and that same cloud shadow shader compiled without complaint. This time the failure was in the mesh G-buffer, the shader that writes albedo, normals, material values and motion for every mesh in the scene.
+
+With the naming line in place, the log read like this. The pipeline named last before the driver's complaint is the one that failed (the neighbours compiling in parallel are trimmed):
+
+```text
+13:15:49.575 helio::pipeline: compiling compute pipeline `cloud_shadow_resolve` entry=Some("cloud_shadow_resolve")
+13:15:49.583 AdrenoVK-0: Failed to link shaders.
+13:15:49.583 AdrenoVK-0: Pipeline create failed
+13:15:49.583 engine_backend::services::device_loss: GPU device lost reason=Unknown ...
+```
+
+The same module two seconds later, in the same process, on the second device:
+
+```text
+13:15:51.325 helio::pipeline: compiling compute pipeline `cloud_shadow_resolve` entry=Some("cloud_shadow_resolve")
+13:15:51.332 AdrenoVK-0: Failed to link shaders.
+```
 
 That is the point at which the bug became confusing. The next run failed on the other cloud shadow entry point, which had compiled fine the run before.
 
@@ -48,6 +74,15 @@ The second was the driver's pipeline cache. A cache that holds a corrupt or inco
 The third was concurrency. Several pipelines compiling at once on several threads is legal Vulkan, but a driver bug in that area would produce exactly this kind of drifting failure. We built a version with a lock around compilation, so that the phone only ever compiled one pipeline at a time.
 
 With both the cache off and compilation serialised, we launched the game six times in a row. It failed six times out of six.
+
+The log also pins down which driver this was, which matters for a bug report:
+
+```text
+AdrenoVK-0: Shader Compiler Version : E031.47.18.56
+AdrenoVK-0: Build Date              : 06/22/26
+AdrenoVK-0: Driver Path             : /vendor/lib64/hw/vulkan.adreno.so
+AdrenoVK-0: Driver Version          : 0800.64.8
+```
 
 That series of launches was the first useful evidence, although not for either theory. Across all of them only two shader modules ever failed. One was the cloud shadow module, with either of its two compute entry points, somewhere around the seventy-seventh compile, in some runs and not in others. The other was the mesh G-buffer, at compile number 343, and it failed both times a launch lived long enough to reach it. One shader failed every time and another failed some of the time, and nothing else ever failed at all.
 

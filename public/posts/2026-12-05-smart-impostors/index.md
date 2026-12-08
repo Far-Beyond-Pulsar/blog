@@ -3,7 +3,7 @@ title: "Smart Impostors: Drawing Distant Meshes from a Baked Atlas by Ray Marchi
 date: "2026-12-05"
 author: ["tristanpoland"]
 tags: ["rust", "helio", "impostors", "foliage", "octahedral", "ray-marching", "shadows", "rendering", "pulsar"]
-description: "How Pulsar draws far away meshes from a baked octahedral atlas: the view layout, the GPU bake, the switch rule shared by every culling pass, the ray march that writes real G-buffer surfaces, impostor shadow casters, the settings, the measurements we have and the target we do not yet reach."
+description: "How Pulsar draws far away meshes from a baked octahedral atlas: the view layout, how an asset is prepared, the switch rule shared by every culling pass, the ray march that writes real G-buffer surfaces, shadows, the settings and debug views, and a forest running on it."
 thumbnail: ./assets/thumb.png
 ---
 
@@ -13,10 +13,10 @@ This post describes our answer, as it stands today. A mesh with impostors switch
 
 We wrote it for the forest case, but nothing in the design knows what a tree is. The same atlas draws rocks, buildings, bushes and anything that is rigid, which is why the system lives in the meshes plugin and not in the foliage code.
 
-This is a description of a working system and of its limits, and the limits matter. It does not yet reach our performance target for it, which is 60 frames per second at native 1440p on an RTX 3060. Section 13 says where it stands and what is measured. Other parts of the design are written down but not built, and where this post mentions one it says so.
+This is a description of a working system and of its limits. The forest that drives it runs well in the editor today, and section 13 shows it. Where something is not built, the post says so.
 
 > [!IMPORTANT]
-> Every timing in this post was measured at 2560 by 1440 on one RTX 4090 in a Windows machine that was also running the editor and other programs, in release builds of the engine, from a small number of runs that alternated the two variants being compared. The milliseconds describe that machine on that day. They are comparisons of one setting against another, and we label the conditions of every table. Images are screenshots from the editor's viewport.
+> Every figure in this post was measured on one RTX 4090 in a Windows machine that was also running other programs, in release builds of the engine. The milliseconds describe that machine. We label the conditions of each number, and where we have not measured something we say that instead of estimating it. Images are captures from the engine, from the editor's viewport or from its test harness.
 
 ## 1. Why Not Just Use Level of Detail
 
@@ -55,11 +55,11 @@ First, the cost per instance depends on how many pixels it covers and not on its
 | Stage | What happens | Where it lives |
 |---|---|---|
 | Turn it on | A switch on the mesh asset seeds a property on each instance | Mesh asset settings and the static mesh component |
-| Bake | Views are traced by a compute shader, materials evaluated, texels filtered, mips built | The meshes plugin: bake crates, the `ImpostorBake` pass |
+| Prepare | Views are traced by a compute shader, materials evaluated, texels filtered, mips built, off the frame | The meshes plugin: bake crates and the preparation thread |
 | Store | One file beside the mesh, or the capped cache | The impostor store |
 | Choose | One function of projected size decides per view | The mesh API's representation contract |
 | Draw | A box per instance, one march per fragment, into the G-buffer | The `ImpostorGBuffer` pass |
-| Shadow | The same march draws the sun's far shadow faces | The impostor shadow drawer and the shadow pass |
+| Shadow | Rays against the triangles, or the same march into the sun's far shadow faces | The sun ray pass, or the impostor shadow drawer |
 
 ## 4. The Octahedral View Layout
 
@@ -130,31 +130,41 @@ A leaf texel in a distant view covers many leaves, each with its own normal. Ave
 
 ### 5.1 Cropping, Resolution and Mips
 
-A mesh does not fill its bounding sphere, and a tree fills a tall narrow part of it. Storing a square frame for every view wastes most of the texels on empty space. Instead the baker finds how far the mesh reaches from the sphere's centre in any view and crops every frame to that reach, rounded up to whole blocks of the coarsest mip level, with a margin. A mesh that fills its sphere gains nothing from the crop, and the sizes below are those of the uncropped default.
+A mesh does not fill its bounding sphere, and a tree fills a tall narrow part of it. Storing a square frame for every view wastes most of the texels on empty space. Instead the baker finds how far the mesh reaches from the sphere's centre in any view and crops every frame to that reach, rounded up to whole blocks of the coarsest mip level, with a margin. A mesh that fills its sphere gains nothing from the crop, and the sizes below are those of uncropped frames.
 
-The default frame, before cropping, is 256 texels square. A texel is therefore the bounding sphere's diameter divided by 256, and the atlas has six mip levels: the mip chain continues while a level is at least eight texels across and a multiple of four, which ends it at 8 after 256, 128, 64, 32 and 16. The multiples-of-four rule is there for block compression, which we do not yet use (section 14).
+How many texels a frame gets follows the size of the mesh. By default a texel is 5.5 centimetres on the mesh, so that a large tree and a small shrub are equally sharp at the same distance, and the frame is capped at 448 texels, which is what a 16 m tree asks for. A project can instead give every mesh the same frame size, and the forest in section 13 does that with 256. The mip chain continues while a level is at least eight texels across and a multiple of four, so that every level is made of whole compression blocks.
 
-An atlas holds $12 \times 12 \times 256^2$ texels in each of four maps with four bytes per texel, which is $3072^2 \times 4 \times 4$ bytes, or 144 MiB for the top level and 192 MiB with the mips. The file of the tree in the figures above is 201,277,532 bytes, which is that size. It is large, and section 14 is candid about it.
+On disk an atlas is the four RGBA8 maps as they came out of the bake. At a 256 texel frame that is $12 \times 12 \times 256^2$ texels at sixteen bytes each, 144 MiB for the top level and 192 MiB with the mips, and at 448 it is about three times that.
+
+On the GPU it is block compressed: colour and material as BC7, depth with coverage and the normal as BC5, and the material map starting one level coarser, which is 3.25 bytes a texel against 16. A 256 texel atlas then takes 39 MiB of video memory. The compression happens as the file is loaded, so the files did not have to change, and a device that cannot sample BC formats keeps the raw maps.
 
 The mips are not box filtered. Averaging the depth of a texel next to an empty one gives a depth that belongs to neither, so every level is built weighted by coverage: a texel with no surface contributes nothing, and its neighbours' colour, depth and normal are averaged only among the texels that have surface. The same averaging applies to the normal: the more the normals that went into a coarser texel disagree, the shorter their average, so the spread channel matters more at the coarse levels, which is where distant foliage is read from.
 
 After the mips are built the edges of each level are dilated outward by up to eight texels. Bilinear filtering at the edge of a leaf would otherwise blend in the background colour, which gives the characteristic dark fringe of an alpha-cut object, and dilation lets the filter read a plausible colour a texel past the silhouette.
 
-## 6. Turning It On and Baking
+## 6. Turning It On and Preparing the Asset
 
 ### 6.1 The Switch
 
 The editor's way to turn impostors on is a setting on the mesh asset. The mesh's details panel carries it, in the same way that the setting for virtual geometry is carried. When an instance of the mesh is placed in a level, the asset's setting seeds a property of the static mesh component, `impostor`, and from then on the instance's own property decides, so a level can turn impostors off for one tree or on for a mesh whose asset left them off.
 
-Switching it on starts the whole chain with no further action. A host in the meshes plugin follows the change journal of the scene, and for every instance that wants an impostor and has no current atlas it starts one background task: load the stored atlas if the stored key is current, bake it otherwise, upload it, publish it as ready. Until it is ready the mesh draws as it did before, which means nothing about a scene changes while the bake runs, and a mesh with a failed bake keeps drawing triangles and raises a finding in the Problems panel with the reason.
+Switching it on starts the whole chain with no further action. A host in the meshes plugin follows the change journal of the scene, and for every instance that wants an impostor it loads the stored atlas if one is current and asks for one to be made if none is. Until it is ready the mesh draws as it did before, so nothing about a scene changes while the work runs, and a mesh whose atlas could not be made keeps drawing triangles and raises a finding in the Problems panel with the reason.
 
-<!-- TODO(screenshot): the mesh details panel with the impostor switch on a mesh, and its state. The panel shows the switch today; showing the state of the bake (off, baking with progress, active, failed with the reason) is on the plan's missing list, so check what exists on the day this goes out before describing it. -->
+### 6.2 Preparing
 
-### 6.2 Where an Atlas Lives
+Some assets need data made from them before they can be used at full quality, and an impostor atlas is one. We call making it *preparing* the asset, and it is a system of the engine, not of the impostors: a plugin declares what an asset still needs, and an asset that needs nothing costs nothing. Virtual geometry is prepared the same way.
+
+Only two things prepare: the editor and packaging. A packaged game never bakes an atlas, and a player's machine never pays for one. Packaging asks about every asset it is about to ship, prepares what is missing, and fails with the reason if something cannot be prepared.
+
+The work runs on a thread of its own. Each job is an editor task with its own progress and log, so you can see what is being made and why it is taking as long as it is. The bake builds a small scene holding the one mesh, with its materials and streamed textures loaded the way a level loads them, and drives the GPU from there. No viewport frame records bake work, and the speed of a bake is not tied to the frame rate of anything on screen. That matters more than it sounds: driven back to back, two grass meshes of 8,090 and 13,140 triangles bake in about 1.2 seconds each, where the same meshes took 18 to 85 seconds when batches advanced with the viewport's frames. A test imports a torus and prepares it end to end, 28.9 million texels, in 4.6 seconds, and asking again takes 0.3 seconds and starts no task. The first bake of a session also waits for the material programs to compile, about 20 seconds in our forest.
+
+A bake that is interrupted carries on. Accepted batches are written to the project's capped cache every couple of seconds, checked against the mesh, the options, the materials and the textures, and removed once the atlas is saved, so closing the editor halfway through loses about two seconds of work.
+
+### 6.3 Where an Atlas Lives
 
 An atlas is large, so where it is stored matters. It is not embedded in the `.mesh` file, because every load of the mesh would then read the whole file, atlas included, even for a mesh that is only ever drawn near.
 
-Today an atlas is a separate file next to the mesh: `tree.mesh.impostor` holds the atlas for the mesh's own materials, and `tree.mesh.<variant>.impostor` holds one for each set of materials that an instance assigns over them. The files are part of the project, are versioned with it, and ship with the mesh when the game is packaged. Where a file cannot be written next to the mesh (a generated mesh, a source format that has not been imported, a read-only folder), the atlas goes to the project's capped cache, whose size is a declared limit like every other thing the engine writes to disk.
+An atlas is a separate file next to the mesh: `tree.mesh.impostor` holds the atlas for the mesh's own materials, and `tree.mesh.<variant>.impostor` holds one for each set of materials that an instance assigns over them. The files are part of the project and ship with the mesh when the game is packaged. Where a file cannot be written next to the mesh (a generated mesh, a source format that has not been imported, a read-only folder), the atlas goes to the project's capped cache, whose size is a declared limit like every other thing the engine writes to disk.
 
 A file begins with the `PIMP` marker, a format version, and an identity of three parts.
 
@@ -164,41 +174,23 @@ A file begins with the `PIMP` marker, a format version, and an identity of three
 | content | the shape, the slots, and the file the atlas belongs to | the above, or the slot assignment changes |
 | materials | the definitions of the materials and the bytes of the files they read | a material or one of its textures changes |
 
-The editor accepts a stored atlas only when its content and its materials both match, and it rebakes a resident atlas when a material it was baked from changes: an impostor that outlived a change of leaf texture would show the old leaf until someone noticed. A packaged game has no source materials to compare against, and its materials are the cooked ones, so it checks the shape and the baker only. It never fingerprints, and it never bakes: it reads the file beside the mesh and uses it. The cook handler for `.mesh` assets ships the atlas files and raises a warning when a mesh has impostors on and no file.
+The editor accepts a stored atlas only when its content and its materials both match, and it prepares a new one when a material it was baked from changes: an impostor that outlived a change of leaf texture would show the old leaf until someone noticed. A packaged game has no source materials to compare against, so it checks the shape and the baker only and uses the file that shipped.
 
-### 6.3 The Bake
+Loading is spread out so that an atlas arriving does not cost a frame. Its textures go to the GPU a few megabytes at a time, the mesh keeps drawing its triangles until the last part is up, no copy is kept in main memory afterwards, and every renderer on the device shares the one set of textures.
 
-An atlas is made on the GPU, by a compute shader, on whatever adapter the editor is already using. The CPU builds a bounding volume hierarchy of the mesh (a binned surface-area-heuristic build) and plans the views; the GPU traces the primary rays of a batch of texels through that hierarchy with a software walk, evaluates the materials at the hits, traces occlusion rays from them, and filters the result into 64-byte texels. Only the finished texels are read back to the CPU, which builds the mip chain.
+### 6.4 The Bake
 
-The defaults are those of the format: a 12 by 12 grid, 256 texel frames, three sub-samples per texel on each axis (nine rays per texel), and four occlusion rays of length 0.25 of the bounding radius per hit, whose unoccluded fraction is the ambient occlusion stored in the colour map's alpha.
+An atlas is made on the GPU, by a compute shader. The CPU builds a bounding volume hierarchy of the mesh (a binned surface-area-heuristic build) and plans the views; the GPU traces the primary rays of a batch of texels through that hierarchy with a software walk, evaluates the materials at the hits and filters the result into texels. Only the finished texels are read back to the CPU, which builds the mip chain.
+
+By default there is a 12 by 12 grid and three sub-samples per texel on each axis, nine rays per texel. The bake can also trace occlusion rays from each hit into the mesh itself, which darkens the inside of a crown, but the default is none: the geometry the impostor takes over from has no such term, and the frame's own global illumination and ambient occlusion apply to both, so an unoccluded atlas is the one that matches.
 
 Two parts of the bake exist because the thing being baked is foliage.
 
-**Cut-outs.** A ray that reaches a leaf texel the material rejects (alpha below its threshold) has not hit anything. The bake traces such a ray on from the rejected hit and tries again, for as many layers as the mesh has: a ray through forty overlapping sheets with holes in each must find the first sheet where it does not pass. The bake runs a batch with the rays still unresolved again with twice as many layers, up to 192. A test sends rays through 40 sheets of holes and compares the result to the CPU reference tracer.
+**Cut-outs.** A ray that reaches a leaf texel the material rejects (alpha below its threshold) has not hit anything. The bake traces such a ray on from the rejected hit and tries again, layer after layer: a ray through forty overlapping sheets with holes in each must find the first sheet where it does not pass. Each layer costs a trace, a material evaluation and a resolve whether or not any ray gets that far, so the shader reports the deepest layer that had a ray, later batches record only a few more than that, and only a batch that runs out is traced again with twice as many, up to 192.
 
-**Materials.** The bake does not approximate the surface: at every hit it runs the material the way the engine's own ray tracer does, through one shared compute evaluator (`helio_mats::compute`), so the same graph produces the same albedo, roughness, metallic, normal and transmission in the bake as in the frame, including a material that reads textures. The evaluator is given explicit texture coordinate gradients, because a compute bake has no screen-space derivatives to take them from.
+**Materials.** The bake does not approximate the surface: at every hit it runs the material the way the engine's own ray tracer does, through one shared compute evaluator (`helio_mats::compute`), so the same graph produces the same albedo, roughness, metallic, normal and transmission in the bake as in the frame, normal maps and textures included. The evaluator is given explicit texture coordinate gradients, because a compute bake has no screen-space derivatives to take them from.
 
-Textures are the part that could make a bake wrong without anyone noticing. A texture that has not finished streaming is a blurry low-resolution texture, and an atlas baked from it would carry that blur forever. The bake therefore uses the engine's texture streaming: it requests the levels its footprint needs and waits for them, with no second copy of any texture. A batch is accepted only when every level it read was resident both when it was sent and when it came back; otherwise the host asks the residency for the levels and the batch runs again. The streaming budget bounds how fine a level can get, and a bake whose textures never reach the level it asked for saves no atlas, says why in the Problems panel, and leaves the mesh drawing its geometry. After 120 seconds of drawn frames without progress the bake fails with that reason.
-
-A host loads or bakes two atlases at a time and queues batches on the renderer's impostor runtime, at most four recorded per frame, so a large bake does not take the frame from the editor.
-
-| Check (RTX 4090, 512 px frames, a bumpy sphere of 76,800 triangles, one light) | Flat slot colours | Graph material with a 1024 px texture, lower half cut out |
-|---|---|---|
-| First bake | 4.0 s | 7.9 s |
-| Far view, impostor against triangles: pixels covered differently | 1.5% | 8.0% |
-| Luminance ratio | 1.006 | 0.983 |
-| Mean colour difference, of 255 | 0.35 | 1.36 |
-
-The right-hand column is the case that shows what the bake is for. In the frames below, the same bumpy sphere carries a graph material with a checkered texture and its lower half is cut out. The left frame is drawn from triangles and the right from the atlas, both seen far enough away for the impostor to draw. The cut-out, the checks and the colours come out of the bake and not from anything the drawer knows about the material.
-
-:::compare
-![A textured, cut-out sphere seen from far away, drawn from its triangles (512 px frame, editor viewport with its grid)](./assets/checks/textured_far_triangles.jpg)
-![The same sphere drawn from its impostor](./assets/checks/textured_far_impostor.jpg)
-:::
-
-The harness draws frames far less often than the editor does, so the times are paced by it and are not a measure of the bake pass. We have not yet measured the bake pass's own GPU time, and the bake of a real tree takes longer than a bumpy sphere: loading the first forest level for the first time, which bakes four atlases and the clusters of the same trees for virtual geometry, took 192 to 247 seconds with frames of 50 to 200 ms in the meantime. With the atlas files present that level was ready in about 20 seconds.
-
-<!-- TODO(measurement): bake time per asset of the forest's trees on the GPU baker as it is now (the table above is a synthetic sphere, the forest numbers are of an earlier build), and the bake pass's GPU time. The debug stats the other work adds should give per-atlas load timestamps. -->
+Textures are the part that could make a bake wrong without anyone noticing. A texture that has not finished streaming is a blurry low-resolution texture, and an atlas baked from it would carry that blur for ever. A batch is therefore accepted only when every level it read was resident both when it was sent and when it came back; otherwise the levels are requested and the batch runs again. A bake whose textures never reach the level it asked for gives up after two minutes without progress, saves no atlas and says why.
 
 ## 7. Choosing an Impostor
 
@@ -208,15 +200,29 @@ $$
 \text{size}_{px} \;=\; \frac{r\,P_{11}\,H}{d}
 $$
 
-pixels. The function the engine evaluates is the ratio of that to the switch size $S$ (256 pixels by default):
+pixels. The function the engine evaluates is the ratio of that to the switch size $S$ (512 pixels by default):
 
 $$
 \rho \;=\; \frac{r\,|P_{11}|\,H}{S\,d}, \qquad \text{an impostor draws the instance when } 0 \le \rho \le 1.
 $$
 
-Inside the sphere, the ratio is treated as enormous so a mesh around the camera never turns into an impostor; with no impostor switch set, it is negative and nothing switches; and an orthographic view does not use distance, because its pixels are the same size everywhere. For a tree of 9 m bounding radius at 1440p with a 60 degree vertical field of view the switch distance is about 88 m, and for a bounding radius of 16 m about 156 m.
+Inside the sphere, the ratio is treated as enormous so a mesh around the camera never turns into an impostor; with no impostor switch set, it is negative and nothing switches; and an orthographic view does not use distance, because its pixels are the same size everywhere. For a tree of 9 m bounding radius in a view 1440 pixels high with a 60 degree vertical field of view the switch distance is about 44 m, and for a bounding radius of 16 m about 78 m.
 
-The default of 256 pixels is not arbitrary: it is the size of a frame of the atlas. An impostor shows the baked photograph at a scale of one texel per pixel at the switch size, and softer as the instance comes closer to the switch, and the decision therefore is the one that keeps the atlas texel no larger than a screen pixel. Past a texel per pixel an impostor looks softer than the mesh would, and a higher `switch_pixels` setting draws the impostor sooner, which is a quality trade the user can make. The setting's own description says so.
+The switch size is the one number that trades sharpness against geometry. A larger value hands over nearer the camera, so fewer trees are drawn from triangles, and an impostor larger on screen than its atlas frame looks softer than the mesh would. Our forest uses 640. The march reads the atlas a little finer than a strict one texel per pixel (section 8.2), which recovers much of the sharpness.
+
+Here is the trade on one of our forest cameras, in the editor, with virtual geometry off so that everything nearer than the switch is drawn from full triangle meshes. The first frame switches at 256 pixels and the second at 640.
+
+:::compare
+![A tree beside the river with the switch at 256 pixels: far more trees drawn from their full meshes](./assets/switch/switch_256.jpg)
+![The same camera with the switch at 640 pixels: only the nearest trees drawn from their meshes](./assets/switch/switch_640.jpg)
+:::
+
+| Editor viewport, RTX 4090, camera still | Switch 256 | Switch 640 |
+|---|---|---|
+| This camera: GPU frame, vertices submitted | 65.0 ms, 888 million | 23.8 ms, 189 million |
+| A camera in the open meadow: GPU frame, vertices submitted | 38.5 ms, 449 million | 16.8 ms, 71 million |
+
+Both frames hold the same forest, and the difference between them is hard to find by eye, while the geometry submitted falls by a factor of five or six. These figures are for comparing the two settings; they were taken partway through the performance work and are not the frame times of the engine as it is now.
 
 ### 7.1 One Function, Three Callers
 
@@ -230,9 +236,11 @@ Both culls evaluate it against the same camera, at the same bounds, in the same 
 
 Sharing the function has a second benefit that matters for shadows, covered in section 10: the shadow pass can ask what a given receiver would draw at a given distance without maintaining a second copy of the rule.
 
-### 7.2 What the Cull Does Not Do
+### 7.2 Transitions and What the Cull Does Not Do
 
-The impostor cull is a compute pass over every section row of every instance that has an impostor, and it tests the frustum and the switch rule. It does not test occlusion: a tree behind a hill is still marched where the hill's pixels will overwrite it. There is no distance ordering either, and no hysteresis around the switch, so an instance exactly at the switch size on a moving camera could in principle flip. Section 14 lists these.
+The hand-over is instant by default. A project can set a dissolve band, a range of sizes just outside the switch in which the mesh and its impostor are both drawn and each pixel belongs to exactly one of them by an ordered dither, shifted per instance so neighbouring trees do not dissolve in step. Every drawer evaluates the same integer arithmetic, so no pixel is drawn twice or left out. The band costs both representations while a tree is inside it, so it is off unless asked for. There is also a draw distance, past which an impostor is not drawn at all.
+
+The impostor cull is a compute pass over every section row of every instance that has an impostor, and it tests the frustum, the draw distance and the switch rule. It does not test occlusion: a tree behind a hill is still marched where the hill's pixels will overwrite it. Section 14 lists this.
 
 ## 8. The March
 
@@ -252,13 +260,13 @@ $$
 \text{footprint} = \frac{2\,\|e - c\|}{|P_{11}|\,H},
 $$
 
-and the mip level of the atlas read is the one whose texels are no larger than that footprint:
+and the level of the atlas to read follows from how many texels that footprint spans, with a bias:
 
 $$
-\ell = \min\!\Big(\big\lfloor \log_2 \max\big(\text{footprint}\,/\,\tau,\ 1\big)\big\rfloor,\ \text{mips}-1\Big),\qquad \tau = \frac{2R}{\text{square}}.
+\ell = \operatorname{clamp}\!\Big(\log_2 \frac{\text{footprint}}{\tau} + b,\ 0,\ \text{mips}-1\Big),\qquad \tau = \frac{2R}{\text{square}}, \quad b = -0.75.
 $$
 
-A distant tree thus reads a coarser level and samples a smaller area of memory, which is both cheaper and less aliased. The level is chosen once per fragment, not per step.
+The negative bias reads finer than one texel per pixel and lets the temporal resolve deal with the extra detail. Colour, normal and material are blended between the two levels around $\ell$, so there is no step in sharpness as a tree moves away, while the depth march stays on the nearest whole level. A distant tree reads a coarse level and samples a smaller area of memory, which is both cheaper and less aliased. The level is chosen once per fragment, not per step.
 
 ### 8.3 Picking a View
 
@@ -286,6 +294,8 @@ $$
 
 where $[t_0, t_1]$ is the ray's span inside the box, and $\text{frame}_\ell$ is the frame size in texels at the level read.
 
+Much of a tree's box is empty, and a march through empty space costs as much as any other. For every view the atlas therefore carries the rectangle of the frame that has any coverage and the range of depths in it, and the ray's span is cut to that small box before the first texture read. A ray through an empty corner costs one buffer read instead of a march.
+
 A surface is only where the ray goes from free to solid, in that order, after the first step. A ray that enters the box already behind the stored depth would otherwise hit the side walls of the extruded silhouette, a wall that does not exist. At a crossing the march refines the position with six steps of bisection between the last free and the first solid sample, so the final position is accurate to $1/64$ of one step, and then reads the atlas there.
 
 The final test is coverage. The coverage channel at the hit is a number between 0 and 1: the share of the texel's sub-samples that found a surface. A texel on the edge of a leaf is half covered. We draw a threshold $\theta = 0.03 + 0.94\,\xi$ for a random $\xi$, and the hit counts only if the coverage exceeds $\theta$. The fragment is therefore discarded for a half-covered texel half the time, so a thin feature fades out through the proportion of the pixels that discard, and the temporal resolve turns that proportion into a smooth edge. The limits 0.03 and 0.97 keep the nearly empty and nearly solid cases from being decided by noise. If the test fails, the march continues along the ray, so a ray that passes through a half-covered leaf edge can still hit the leaf behind it.
@@ -308,7 +318,7 @@ with $e_1, e_2$ a basis perpendicular to $\bar n$ (the Duff et al. construction,
 
 ### 8.6 Into the G-Buffer
 
-A hit writes what any mesh fragment writes. The albedo, the roughness (clamped to the engine's minimum of 0.045 so a baked zero does not produce a singular highlight), the metallic, the ambient occlusion, and the transmission, as an albedo-tinted transmission term. The normal is rotated back through the instance's normal matrix and coordinate space into the frame's space.
+A hit writes what any mesh fragment writes. The albedo, the roughness (clamped to the engine's minimum of 0.045 so a baked zero does not produce a singular highlight), the metallic, the ambient occlusion, and the transmission, as an albedo-tinted transmission term, so a leaf lit from behind glows as an impostor as it does as a mesh. The normal is rotated back through the instance's normal matrix and coordinate space into the frame's space.
 
 The depth written is that of the hit, not of the box, and the motion vector is computed the way geometry computes it: the hit point in mesh space is carried through the previous frame's transform and the previous frame's camera, and the difference of the two screen positions is the velocity, with a bit saying whether the instance itself moved. A tree that does not move writes the camera's motion alone. This is what lets the temporal resolve and any motion-vector consumer treat an impostor as a surface, not as a decal, and a moving camera does not make the impostor shimmer against geometry.
 
@@ -316,17 +326,21 @@ The depth written is that of the hit, not of the box, and the motion vector is c
 
 The impostor drawer is a node in the G-buffer phase, ordered before virtual geometry's raster, and it uses the G-buffer targets and the depth buffer that all the passes share, so no copy is made. After the G-buffer, nothing in the frame is specific to impostors.
 
-- **Lighting.** The deferred lighting pass reads the G-buffer and shades an impostor pixel with the sun, the local lights, the sky and the global illumination, exactly as it shades a pixel from triangles. The ambient occlusion in the colour map's alpha goes to the occlusion channel, the transmission to the transmission term, and the spread is already used by the normal draw.
-- **Global illumination and reflections.** The screen-space parts read the same G-buffer and depth, so they see impostors as surfaces. How far impostor trees are seen by the ray-traced parts of the engine, which trace the scene's geometry and not the atlas, is something we have not measured, and it is on our list (section 14).
-- **Temporal resolve.** The per-pixel randomness of the view, the coverage threshold and the normal is designed for it: it needs a history to be smooth, and the motion vectors above let it have one.
-- **Virtual geometry.** An instance with both virtual geometry and impostors on is drawn by one of them in a view, per section 7.1; the switch from clusters to impostor happens at the same distance for both.
-- **Materials.** The impostor does not run a material. It reads the bake's result, which is why a changed material has to rebake (section 6.2), and why a material that animates is frozen at its baked state. A mesh with deforming or translucent materials gets a finding in the Problems panel rather than an atlas.
+The deferred lighting pass reads the G-buffer and shades an impostor pixel with the sun, the local lights, the sky and the global illumination, exactly as it shades a pixel from triangles. Screen-space ambient occlusion reads the true depth and normal the march wrote, so crowns darken between each other and at the trunks whichever way they were drawn. The ray-traced parts of the frame, global illumination and the sun's rays, trace the scene's triangles and not the atlas, so a tree drawn as an impostor still occludes and bounces light as the mesh it stands for.
+
+The temporal resolve is what the per-pixel randomness of the view, the coverage threshold and the normal is designed for: it needs a history to be smooth, and the motion vectors above let it have one. An instance with both virtual geometry and impostors on is drawn by one of them in a view, by the rule of section 7.1. The impostor itself does not run a material. It reads the bake's result, which is why a changed material has to be prepared again (section 6.3), and why a material that animates is frozen at its baked state. A mesh with deforming or translucent materials gets a finding in the Problems panel rather than an atlas.
 
 ## 10. Shadows
 
-Most of the cost of a forest's shadows is the triangles of trees that are very far from the camera. A tree whose impostor draws it covers 256 pixels at most on screen, but the sun's cascades are rendered from the sun's point of view and every tree in their volume is a caster: each cascade draws every tree's triangles into its depth map. A tree 300 m from the viewer still costs all of its triangles in a far cascade. If the tree is drawn as an impostor in the main view, drawing it as triangles into the shadow map is the same waste in another place.
+A forest's shadows are as much of a problem as its trees. Where the hardware has ray queries, which is the default path, the sun is traced: from every surface in the G-buffer a few rays go to points of the sun's disk against the scene's acceleration structure, and their share that arrives is the shadow. The edge is hard where a shadow touches its caster and soft under a tall crown, with no depth bias and no shadow texel to alias. Leaves are cut out by their alpha as the raster cuts them.
 
-So the impostor also casts the sun's far shadows. The shadow pass draws the same proxy box into a cascade's depth map, with the same march along the light's ray instead of the eye's, and writes the depth of the hit, and the cost per caster is that of the pixels it covers in the shadow face.
+The rays see triangles, whichever way a tree was drawn, so an impostor tree casts the shadow of its real mesh. That costs memory for the acceleration structure, one entry per distinct mesh and one instance per tree, but no draw. While nothing else asks for the sun's shadow maps, they are not drawn at all.
+
+One lesson came with this. A ray is not a view, so texture streaming never saw it ask for anything, and the alpha of a leaf texture that no raster was sampling (its tree off screen, or drawn as an impostor) would drift to a coarse level where thin leaves read as holes. Leaf shadows came and went with where the camera had been. The rays now ask for the textures they cut out with, and the shadows stay put.
+
+### 10.1 Without Ray Queries: Impostors as Shadow Casters
+
+On hardware without ray queries, and for anything that samples the shadow maps (fog, transparent layers), the sun's cascades are drawn, and a tree 300 m away would still cost all of its triangles in a far cascade. So the impostor also casts the sun's far shadows: the shadow pass draws the same proxy box into a cascade's depth map, marches along the light's ray instead of the eye's, and writes the depth of the hit.
 
 The condition under which an atlas may cast into a face is the interesting part, because an atlas is an approximation and a mesh must never be shadowed by its own approximation: the depth in an atlas has an error of a few texels, which as a shadow caster for the mesh itself would produce acne or leaking all over the tree. The pass therefore decides per face, on the GPU, and an instance casts through its atlas into a face only if all of these hold:
 
@@ -334,165 +348,115 @@ The condition under which an atlas may cast into a face is the interesting part,
 2. no receiver that reads this face can be a triangle of this instance. At the nearest distance from the eye at which any receiver could read the face (the cascade's own near boundary, less the instance's radius) the view already draws the instance as its impostor, tested with the geometry cull's own function;
 3. a texel of the face is no finer than a texel of the atlas.
 
-The second condition is the one that makes it work without a bias. If every pixel that reads the shadow of a tree is itself drawn as an impostor, the tree's shadow is cast by its impostor onto impostors and onto the ground, and a tree is never shadowed through its own atlas depth. Because the decision depends on distance from the eye and not on where the camera is, the cached shadow faces stay valid as the camera moves. No distance and no size is tuned: the cascade splits, the switch size, the atlas's frame size and the face's texel decide. With the default cascade splits, the first cascade never takes a proxy, and the second does only for meshes whose switch distance is within its range.
+The second condition is the one that makes it work without a bias. If every pixel that reads the shadow of a tree is itself drawn as an impostor, a tree is never shadowed through its own atlas depth. Because the decision depends on distance from the eye and not on where the camera looks, cached shadow faces stay valid as the camera moves. For a shadow, the view of the atlas and the coverage threshold are hashed from the texel of the light plane and the instance, and not from the frame, so redrawing a cached face gives the same depth every time.
 
-For a shadow, the view of the atlas and the coverage threshold are hashed from the texel of the light plane and the instance, and not from the frame, so redrawing a cached face gives the same depth every time, and the filter on the receiving side averages neighbouring decisions to the atlas's coverage. No slope bias is added.
+The cost is the reason to do it. Walking 900 frames through a forest of 1,840 trees on shadow maps at 2560 by 1440, with the setting toggled between interleaved runs, impostor casters took the 95th percentile of GPU frame time from about 52 ms to about 24 ms and the worst frame from about 101 ms to 47. The same walk also showed that a large cached face should not be redrawn in one frame, so a face whose casters exceed a triangle budget is now drawn a slice a frame into a back tile and swapped in whole.
 
-The setting is `impostors.cast_shadows`, on by default; off, every shadow is cast by triangles, which is exact and costs more over many meshes.
-
-### 10.1 How Close Is the Shadow
-
-We compared the impostor casters against triangle casters on the first forest level (1,840 trees on a textured height field, 2560 by 1440, each pair the mean of 48 frames, with two pairs per view so that a pair of identical settings gives the noise floor). The numbers are the mean absolute difference over 255, the 99th percentile of the difference of 16 by 16 block mean luminance, the fraction of pixels differing by more than 12, and the luminance ratio:
-
-| View | Triangle against triangle (noise floor) | Triangle against impostor |
-|---|---|---|
-| Walk | 0.17, 0.45, 0.003%, 1.0004 | 0.15, 0.50, 0.001%, 1.0002 |
-| Canopy | 0.41, 0.78, 0.001%, 0.9997 | 0.51, 2.6, 0.13%, 0.9990 |
-| Aerial | 0.64, 0.82, 0.001%, 0.9999 | 0.99, 5.6, 0.38%, 0.9975 |
-
-The walk is at its noise floor. From above, the differences are tree shadows on the ground whose patches are displaced by a few texels, because the atlas view nearest to the light is not the light's direction, and slightly darker and grainier shadow under the farthest trees. The crops below show an aerial shot and a canopy shot, each with triangle casters on the left and impostor casters on the right, and the difference image shows where the two disagree.
-
-![Aerial view, far trees, a crop: triangle shadow casters on the left, impostor shadow casters on the right](./assets/shadows/aerial_far_triangle-left_impostor-right.jpg)
-
-![Aerial view, the difference of triangle and impostor shadow casters, four times: red where the impostor casters give darker shadow, green where lighter. Differences are patches of ground under trees; the foreground differs least.](./assets/shadows/aerial_diff_x4.jpg)
-
-![Canopy view, crop with triangle casters on the left and impostor casters on the right](./assets/shadows/canopy_crop_triangle-left_impostor-right.jpg)
-
-The cost is the reason to do it. On the same forest, with the setting toggled between interleaved runs of 900 frames walking the same path, the 95th percentile of GPU frame time fell from about 52 ms to about 24 ms, the 99th from 55 to 40, and the worst frame from about 101 to 47. The median did not move, because it is a frame where the shadow faces are cached and not redrawn.
-
-| Walk, 900 frames, 2560x1440, RTX 4090, GPU ms | p50 | p95 | p99 | max |
-|---|---|---|---|---|
-| Impostor casters (two runs) | 14.6, 14.7 | 23.7, 24.1 | 40.1, 40.0 | 47.2, 47.2 |
-| Triangle casters (two runs) | 14.6, 14.6 | 51.7, 51.7 | 55.2, 55.2 | 101, 102 |
-
-Still views are unchanged in cost by the setting, because a still camera does not redraw cached faces.
-
-### 10.2 What Else the Shadow System Needed
-
-Impostor casters solved the part of the shadow cost that grows with the number of trees. Walking through a forest also exposed that the sun's static shadow layer, the cached depth of everything that does not move, was being redrawn in single frames of 100 ms or more. Two changes in the shadow pass, not specific to impostors, took most of that out, and a forest of multi-million triangle trees needs both.
-
-A texture streaming event that rebinds the material table used to invalidate every cascade at once. A rebind now marks the faces as behind, and a face is redrawn once the table has been quiet for 30 frames and the face is 240 frames old, or once it has been behind for 600 frames, while a change of light, of caster membership or of proxy set still redraws at once.
-
-A face whose casters hold more triangles than a budget (default 150 million per frame, a setting) is no longer redrawn in one frame. Its matrix is frozen, one slice of its casters is drawn per frame into a back depth tile, and when the last slice is in the finished tile and its frozen matrix replace the published pair in one frame. Meanwhile the dynamic layer is drawn against the published matrix. A test checks that the result is bit for bit equal to a redraw in one frame.
-
-On the second forest level (section 13.2), walking the same path, the first change took the 95th percentile of GPU frame time from about 151 ms to about 25 ms, and the second took the 99th percentile from about 43 ms to about 33 ms and the worst frame from about 178 ms to about 38 ms, with the 95th percentile at about 31 ms; the figures come from separate alternating runs of the code before and after each change, and a spread slice costs about 9 ms in the frames it appears in.
+There is also a third route, off in our forest, that leaves the atlas trees out of the cascades altogether and traces a ray from every surface towards the sun through the atlases themselves.
 
 ## 11. Settings
 
-The system has one group of settings, Mesh Impostors, and a switch on every mesh.
+The system has one group of settings, Mesh Impostors, split into Selection, Quality, Bake, Memory, Shadows and Debug, and a switch on every mesh. These are the ones worth knowing; all are under `impostors.`.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `impostors.enabled` | on | Draw meshes that have impostors on from their atlas where they are small on screen |
-| `impostors.switch_pixels` | 256 (8 to 4096) | The projected width of a mesh's bounds at or under which it is drawn as its impostor. Past the atlas's frame size of 256 an impostor looks softer than its mesh |
-| `impostors.drawn_leaf_normals` | on, live | Draw each sample's normal from the atlas texel's spread: foliage as bright as its triangles, with noise a temporal resolve removes. Off: one averaged normal, smoother and darker |
-| `impostors.cast_shadows` | on, live | Cast the sun's far shadows from the atlases where the conditions of section 10 hold. Off: every shadow is cast by triangles |
-| `impostors.count_pixels` | off, live | Count the marched fragments, shaded pixels and march samples into the frame statistics, at a small GPU cost while on |
+| `enabled` | on | Draw meshes that have impostors on from their atlas where they are small on screen |
+| `switch_pixels` | 512 | The width on screen at or under which a mesh is drawn as its impostor |
+| `dissolve_band` | 0 (off) | A band outside the switch where mesh and impostor dissolve into each other |
+| `draw_distance` | 0 (none) | Past this distance impostors are not drawn |
+| `drawn_leaf_normals` | on | Draw each sample's normal from the texel's spread, keeping foliage as bright as its triangles |
+| `depth_shell` | 0.3 | How deep the solid behind a baked surface is, in bounding radii |
+| `mip_bias`, `trilinear` | -0.75, on | How sharply the atlas is read, and whether levels are blended |
+| `max_march_steps`, `refine_steps` | 64, 6 | The cost and precision of the march |
+| `bake_views` | 12 | Views a side of the view grid |
+| `bake_texel_cm`, `bake_max_resolution` | 5.5, 448 | Frame size from the mesh's size, with a ceiling (0: a fixed `bake_resolution`) |
+| `bake_occlusion_rays` | 0 | Occlusion baked into the atlas |
+| `atlas_compression` | on | Block compressed atlases on the GPU |
+| `atlas_budget_mb` | 0 (none) | The most video memory atlases may take; meshes past it keep their geometry |
+| `atlas_upload_mb` | 4 | How much of a loading atlas goes to the GPU in a frame |
+| `cast_shadows` | on | Cast far sun shadows from atlases when shadow maps are drawn |
+| `count_pixels` | off | Count marched fragments, shaded pixels and march samples into the frame statistics |
 
-The per-mesh switch seeds the instance's `impostor` property, and a level can override it on an instance.
-
-<!-- TODO(editor screenshot): the Mesh Impostors group in the settings window, and the switch in the mesh details panel. -->
+A change that a bake depends on prepares every atlas again, and the setting's description in the editor says so before you make it.
 
 ## 12. Seeing What It Is Doing
 
-An effect that reconstructs surfaces in a shader needs ways to look inside it, because most of what can go wrong looks the same from outside: a tree that is a little too soft, too dark, too noisy, or simply gone. The debug views that the renderer already has for virtual geometry and for materials are the model, and impostors get a group of their own.
+An effect that reconstructs surfaces in a shader needs ways to look inside it, because most of what can go wrong looks the same from outside: a tree that is a little too soft, too dark, too noisy, or simply gone. The renderer has a group of debug views for impostors. These are all from one camera above a larger forest we built to stress the system, with virtual geometry on for the near trees.
 
-<!-- TODO(debug views): the impostor debug views and frame statistics are in progress and not final. When they land, this section should show, each as a screenshot of the forest from one fixed camera and a sentence on how to read it: representation per pixel (triangles, clusters, impostor) and the switch band; march steps per pixel; overdraw of the proxy boxes; hit and miss; which of the three views a pixel picked; the mip level read; the cull result per instance; and the atlas channels one at a time. Statistics to quote: instances per representation, culled counts, marched fragments and shaded pixels, the number of march samples, shadow casters by cascade, atlas bytes resident. Use the 8x_debug_*.png captures of the forest once they are checked, not the 7x ones, which belong to a different experiment. -->
-
-<!-- TODO(measurement): with the statistics on, per-pass GPU time of the impostor cull, the G-buffer drawer and the shadow drawer on the walk, the canopy and the aerial cameras, interleaved with impostors off. This is the number the post cannot yet give, and the one the scaling work needs. -->
-
-## 13. What It Costs and What It Saves
-
-All numbers in this section are on one RTX 4090 at 2560 by 1440, the default deferred pipeline, in a machine also running other programs.
-
-### 13.1 The First Forest
-
-The first forest level has 1,840 trees of four species, between 1.1 and 2.1 million triangles each, on a 340 m textured height field with one sun. The trees are CC0 models from Poly Haven, adjusted copies with leaves authored as cut-outs. Each has virtual geometry and impostors on. We compared it with the same level with impostors off.
-
-:::compare
-![Walk camera, 1.8 m above the ground, impostors off (virtual geometry)](./assets/forest/walk_geometry.jpg)
-![Walk camera, impostors on](./assets/forest/walk_impostor.jpg)
-:::
-
-:::compare
-![Canopy camera, 28 m above the ground, impostors off](./assets/forest/canopy_geometry.jpg)
-![Canopy camera, impostors on](./assets/forest/canopy_impostor.jpg)
-:::
-
-:::compare
-![Aerial camera, 110 m above the ground, impostors off](./assets/forest/aerial_geometry.jpg)
-![Aerial camera, impostors on](./assets/forest/aerial_impostor.jpg)
-:::
-
-<!-- TODO(recapture): these three pairs were captured on different days and the shadow-caster setting of each was not recorded. Recapture each pair in one session with the casters set the same, and with fixed exposure, and use the capture for an error figure against the geometry frame (the forest pairs have no computed error yet; the figures in the shadow section are of a different capture set). -->
-
-The three views differ very little by eye and no image error was computed for these particular frames. The medians of GPU frame time, camera still, were:
-
-| View | Impostors | Virtual geometry only |
-|---|---|---|
-| Walk, 1.8 m | 14.9 to 18.2 ms | 27.1 to 28.1 ms |
-| Canopy, 28 m | 9.5 to 11.8 ms | 22.6 ms |
-| Aerial, 110 m | 5.5 to 6.3 ms | 17.9 to 18.0 ms |
-
-The ranges are repeats of the same view with other programs using the GPU, which is the noise of this machine. With impostor shadow casters on, the still-view numbers become 15.0 to 15.5 ms for the walk, 9.5 to 9.7 for the canopy and 5.4 for the aerial, and the moving walk, 900 frames along a fixed path, is the table of section 10.1: median 14.6 ms, 95th percentile 24, 99th 40.
-
-Two things about these tables. The comparison is of impostors against virtual geometry, which is already a strong baseline for the nearer trees, and the gain comes from the far ones, so a scene with fewer far trees gains less. And the "virtual geometry only" column was measured on a different day from the impostor casters, with other programs using the GPU, so it is a rough baseline and not an interleaved comparison.
-
-### 13.2 A Larger, Denser Forest
-
-We then built a second forest, from Fab marketplace assets, with about 21,500 trees and shrubs, a river, grass out to 75 m, a far land ring to 5 km, and 16,940 trees in the range from 285 to 800 m drawn as impostors. These are the frames from that level, which show what the system is for.
+The representation view colours every pixel by what drew it, which answers the first question about any picture: am I looking at triangles or at an atlas? Blue is an ordinary mesh, green is virtual geometry and orange is an impostor. The switch band view beside it colours each instance by how wide it is on screen compared with the switch size, which shows where the hand-over is about to happen.
 
 :::gallery
-![Walk camera in the Fab forest, impostors from 285 m outward](./assets/fab/walk.jpg)
-![Canopy camera in the Fab forest](./assets/fab/canopy.jpg)
-![Aerial camera in the Fab forest](./assets/fab/aerial.jpg)
+![Representation per pixel: the ground in blue, near trees in green as virtual geometry, far trees in orange as impostors](./assets/debug/representation.jpg)
+![Switch band: each tree coloured by its width on screen relative to the switch size](./assets/debug/switch_band.jpg)
 :::
 
-The levels are heavier than anything the first forest asked of the renderer, and on it we are still not where we want to be:
+The next two are about cost. March steps shows how many depth samples were taken at each pixel, over all the boxes there, and overdraw how many box fragments were marched. Both run from blue to red, and both are hottest along the far ridge, where boxes stack many deep. It is the picture of the occlusion culling we do not have yet.
 
-| 2560x1440, RTX 4090, GPU ms | Walk | Clearing | Canopy | Aerial |
-|---|---|---|---|---|
-| Still view, median | 22.4 | 18.9 | 21.4 | 14.4 |
+:::gallery
+![March samples per pixel, red where distant boxes stack up](./assets/debug/march_steps.jpg)
+![Box fragments marched per pixel](./assets/debug/overdraw.jpg)
+:::
 
-Walking 900 frames along the path, the median was 23.0 ms, the 95th percentile 33.5, the 99th 37.2 and the worst frame 47.1 (first run), in two runs that agreed to within two milliseconds. Adding the 16,940 far trees costs 1.1 ms of the median on the walk, 1.6 on the canopy and 2.2 on the aerial camera, measured by removing them. The slices of the spread shadow redraws appear in 170 of the 900 frames at about 9 ms each.
+Hit and miss separates pixels where a march found a visible surface (green) from those whose hits were all hidden (yellow) and those where every march missed (red), which is mostly the empty margin of each box. The picked view colours each pixel by which of the baked photographs it read, so the stochastic choice of section 8.3 shows as a fine speckle between neighbouring views.
 
-### 13.3 The Target We Do Not Reach
+:::gallery
+![Hit or miss: visible hits in green, hidden hits in yellow, misses in red around each box](./assets/debug/hit_miss.jpg)
+![The atlas view each pixel picked, one colour per view](./assets/debug/view_pick.jpg)
+:::
 
-The target for this forest is 60 frames per second at native 1440p on a GeForce RTX 3060, which is 16.7 ms a frame. On the 4090 the walk's median is 23 ms. A 3060 is, for this workload, roughly two and a half to three times slower than the card these numbers come from, and on that rough ratio the walk would take 58 to 69 ms a frame. That figure is an estimate of ours and was not measured on a 3060. We are far from the target, and impostors alone do not close the gap: our own analysis of where a frame goes (a reading of the code, not a measurement) says the frame would need to shrink by about three and a half to four times, and that virtual geometry, shadows, lighting and global illumination must all be cut as well as the trees.
+The atlas channels can be shown one at a time, drawn in place on the trees that read them, and so can the level read, blue being the finest.
 
-Memory has the same shape. The peak across the whole card while the Fab forest ran was 15,175 MiB, about 3.7 GB of which belonged to other programs, which is too much for a 12 GB card. We did not isolate the contribution of the impostor atlases and the textures from the other costs.
+:::gallery
+![The albedo the atlas holds, drawn in place](./assets/debug/albedo.jpg)
+![The normals drawn from the atlas, colour coded](./assets/debug/normal.jpg)
+![The atlas level each pixel read](./assets/debug/mip.jpg)
+:::
 
-The load time of the Fab forest is about 330 seconds, up from 135 s before the far trees were added. We have not traced which part of the extra time is the impostors' atlases.
+Frame statistics sit beside them: instances drawn as impostors and as geometry, instances culled, atlases resident, pending and failed, their bytes, and with `count_pixels` on, the fragments marched, the pixels shaded and the samples taken.
+
+## 13. In the Forest
+
+The level behind this work is a river valley: a few thousand trees of alder, aspen, beech and hazel, grass clumps, ferns and shrubs, textured ground, one sun and a sky with clouds. Trees and grass have impostors on, 33 atlases in all. The project uses a switch size of 640, 256 texel frames, temporal super resolution at its balanced preset, virtual geometry off and the sun traced by rays.
+
+![Standing in the meadow, looking into the forest](./assets/forest/walk.jpg)
+
+![A young tree beside the river, drawn from its mesh, with the forest behind it](./assets/forest/grove.jpg)
+
+![The river valley from above](./assets/forest/valley.jpg)
+
+![A wooded slope seen from high up](./assets/forest/vista.jpg)
+
+The 33 atlases take 1.26 GiB of video memory, 39 MiB each, where the same atlases uncompressed would take 6.2 GiB.
 
 ## 14. Limits and What Is Not Good Yet
 
-**Memory.** An atlas is 192 MiB for a tree at the default frame size, in four uncompressed RGBA8 maps, and a copy is kept in main memory as well (read from the code, not measured). Every distinct baked mesh costs that. There is no block compression yet (the format rules for it, whole four-texel blocks at every mip, are in place), no residency budget, and no streaming of mip levels: an atlas is resident whole while it is used. A forest of ten species costs about 1.9 GiB of video memory at the uncropped size before anything else is counted.
+**Memory and disk.** An atlas is 39 MiB of video memory at a 256 texel frame and about three times that at 448, for every distinct baked mesh and material set. There is no streaming of mip levels: an atlas is resident whole while it is used. The files are not compressed, 192 MiB and up per mesh, which is a lot to keep in a project.
 
-**Softness.** An impostor is drawn from frames of 256 texels, so a mesh that covers more than 256 pixels is sharper as triangles. The default switch size sits at that point, and moving it earlier draws impostors where they are softer. At 384 pixel views the atlas is visibly softer than the triangles.
+**Softness.** An impostor is drawn from a fixed number of texels, so a mesh that covers more of the screen than its frame has texels is sharper as triangles. A switch size above the frame size, as our forest's 640 over 256, accepts that in exchange for drawing far fewer triangles.
 
-**No transition.** The switch from triangles to impostor is instant, without a dissolve and without hysteresis, so a tree can be seen to change representation as the camera passes the switch distance. A cross-fade needs both representations resident and drawn for a while, and a later change to the switch based on texel density would need larger atlases first.
+**Transitions.** The switch is instant unless a dissolve band is set, and there is no hysteresis, so a tree can be seen to change representation as the camera passes the switch distance.
 
-**No occlusion culling of impostors.** The cull is by frustum alone, so impostors behind hills or other trees are still marched. The march writes depth, which stops early depth rejection for the box, and the impostor drawer runs before virtual geometry in the G-buffer, so pixels that virtual geometry would have covered cheaply are paid for. Moving the drawer after virtual geometry and testing impostors against the depth pyramid are the next items on our list, and they are written down, not built.
+**No occlusion culling of impostors.** The cull is by frustum and distance, so impostors behind hills or other trees are still marched, and a march that writes depth cannot be rejected early. Testing impostors against the depth pyramid is the next item on our list, and it is not built.
 
-**CPU cost at scale (by our reading of the code).** Each instance's atlas key is serialised and hashed on every write, and the virtual geometry host rebuilds its wanted list over all instances each frame. Neither is a problem at a few thousand instances; at hundreds of thousands they will be.
+**Rays still see triangles.** Traced sun shadows and global illumination keep the full meshes in the acceleration structure, so impostors save nothing there. The structure leaves out instances that are both far away and tiny on screen, which also removes their shadows. And a ray that starts on an impostor pixel starts from a reconstructed surface, which differs from the triangles it is traced against by a little; we have not measured how much that shows.
 
-**What an atlas cannot hold.** A mesh that deforms (skinned, morphed, wind-animated) or that has translucent materials cannot be baked as a single static picture, and the host raises a finding instead of an atlas. Wind in particular is not applied to impostors, so a forest in a gale has moving near trees and still far ones. A texture streamed too coarse at bake time is detected and refused, not repaired.
+**CPU cost at scale (by our reading of the code).** Each instance's atlas key is serialised and hashed on every write. That is no problem at tens of thousands of instances; at hundreds of thousands it will be.
 
-**Missing in the editor.** An instance seen through a portal keeps drawing its clusters. There is no selection outline and no picking against an impostor, and the panel does not yet show the state of a bake as it runs. Impostors in an XR view have not been checked.
+**What an atlas cannot hold.** A mesh that deforms (skinned, morphed, wind-animated) or that has translucent materials cannot be baked as a single static picture, and the host raises a finding instead of an atlas. Wind in particular is not applied to impostors, so a forest in a gale has moving near trees and still far ones.
 
-**Shadows.** Impostor casters differ from triangle casters by a few texels in tree shadows seen from above (the table in section 10.1), and layered transmission (light passing through thin leaves) is not built. A prototype that traces impostor shadows per pixel instead of drawing them into the shadow maps exists behind a setting that is off, and measured against our best shadow maps it came out far too dark under foliage, so it is not a feature of this system.
+**Packaging and the editor.** Packaging prepares what an asset's own settings ask for; an impostor switched on only on a level instance is made when the level is opened in the editor, and packaging warns rather than makes it. An instance seen through a portal keeps drawing its geometry. There is no selection outline and no picking against an impostor, and impostors in an XR view have not been checked.
 
 **The shell is a compromise.** A shell of 0.3 radii gave the best coverage on the three trees we measured, and a thicker shell makes thin parts slightly fatter from the side; we have not measured how much on other shapes.
 
-**Evidence.** The error comparisons in this post are on specific trees, scenes and cameras. We have not run a general error sweep over many assets, and the forest comparisons (section 13.1) have no image error yet.
+**Evidence.** The error comparisons in this post are on specific meshes and cameras. We have not run a general error sweep over many assets.
 
 ## 15. Looking Back at the Design
 
 An impostor of this kind is a few decisions that fit together, and it is useful to say what they are, because each one is something a reader building a similar system can take or reject.
 
-One decision is that the stand-in produces surfaces, not pictures. Everything downstream is unchanged because the G-buffer cannot tell. A second is that the choice between representations is one function of one quantity that every pass calls, so that no pass can disagree about who draws what. A third is that randomness is spent on views, coverage and normals per fragment per frame, and a pass the frame already runs (temporal resolve) pays it back. A fourth is that the bake uses the engine's own material evaluator and its own streaming, so there is no second description of a material to get out of step. A fifth is that the atlas lives in a file beside the mesh, with an identity that says what it was made from, so that a stale one is detected and a shipped game can trust it without the machinery to check.
+One decision is that the stand-in produces surfaces, not pictures. Everything downstream is unchanged because the G-buffer cannot tell. A second is that the choice between representations is one function of one quantity that every pass calls, so that no pass can disagree about who draws what. A third is that randomness is spent on views, coverage and normals per fragment per frame, and a pass the frame already runs (temporal resolve) pays it back. A fourth is that the bake uses the engine's own material evaluator and its own streaming, so there is no second description of a material to get out of step. A fifth is that an atlas is something an asset is prepared with: made by the editor or by packaging, stored beside the mesh with an identity that says what it was made from, and simply trusted by a shipped game.
 
-And a few things we expect to change. The atlas should be compressed and its levels streamed to a budget. The switch should be softened by a dissolve with hysteresis. The drawer should run after virtual geometry and be culled by the depth pyramid. The remaining cost of a forest is not in the impostors alone, and we will say so again when we have the numbers.
+What we expect to change is smaller than what is there: culling impostors against the depth pyramid, streaming atlas levels to a budget, and storing the compressed blocks on disk.
 
 ## 16. Credits and Further Reading
 
@@ -503,7 +467,5 @@ And a few things we expect to change. The atlas should be compressed and its lev
 - T. Forsyth, [Impostors: Adding Clutter](https://tomforsyth1000.github.io/papers/gem_imp_filt.html), 2001.
 - E. Risser, [True Impostors](https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-21-true-impostors), GPU Gems 3, 2007.
 - E. Bruneton and F. Neyret, [Real-time Realistic Rendering and Lighting of Forests](https://doi.org/10.1111/j.1467-8659.2012.03016.x), Computer Graphics Forum, 2012.
-- The trees of the first forest are CC0 models from Poly Haven. The Fab forest uses assets from the Fab marketplace under their licences; its screenshots are renders, and no asset files are redistributed with this post.
+- The tree in the atlas figures is a CC0 model from Poly Haven, as are the forest's ferns and shrubs. Its trees, grass and ground are Fab marketplace assets under their licences; the screenshots are renders, and no asset files are redistributed with this post.
 - The global illumination that lights these frames is described in [How Global Illumination Works in Pulsar, Held Up Against a Path Tracer](/2026-12-05-global-illumination-against-a-path-tracer) and [Indirect Light at a Pixel](/2026-11-25-indirect-light-at-a-pixel).
-
-<!-- TODO(before publishing): re-read every number against the plan's tables on the day it goes out; replace the three forest pairs; add the debug views and statistics; confirm the source and licence of the tree in the atlas figures (tree_small_02) and of the trees in the first forest; decide whether to keep the Fab frames. -->

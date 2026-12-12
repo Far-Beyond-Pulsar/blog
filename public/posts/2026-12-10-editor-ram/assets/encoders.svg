@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 440" width="820" height="440" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <rect x="0" y="0" width="820" height="440" fill="#ffffff"/>
+  <text x="24" y="34" font-size="17" font-weight="600" fill="#1a1a1a">wgpu command encoders alive (the device's pool)</text>
+  <text x="24" y="56" font-size="12.5" fill="#555555">Light extension: the spread over four captures. Numbers from wgpu's own counter.</text>
+
+  <!-- axis: x0 = 300, 0.48 px per encoder -->
+  <g stroke="#dddddd" stroke-width="1">
+    <line x1="300" y1="72" x2="300" y2="400"/>
+    <line x1="420" y1="72" x2="420" y2="400"/>
+    <line x1="540" y1="72" x2="540" y2="400"/>
+    <line x1="660" y1="72" x2="660" y2="400"/>
+    <line x1="780" y1="72" x2="780" y2="400"/>
+  </g>
+  <g font-size="12" fill="#666666" text-anchor="middle">
+    <text x="300" y="418">0</text>
+    <text x="420" y="418">250</text>
+    <text x="540" y="418">500</text>
+    <text x="660" y="418">750</text>
+    <text x="780" y="418">1000</text>
+  </g>
+
+  <g font-size="12.5" fill="#1a1a1a" text-anchor="end">
+    <text x="290" y="96">Before the fix, 16 min of captures</text>
+    <text x="290" y="146">Capture A/B: no limit (old)</text>
+    <text x="290" y="186">Capture A/B: limit 4</text>
+    <text x="290" y="226">Capture A/B: limit 2 (kept)</text>
+    <text x="290" y="276">Throttle built in, 9 captures a minute</text>
+    <text x="290" y="326">Pool after an unthrottled burst</text>
+    <text x="290" y="366">Same editor, after the trim</text>
+  </g>
+  <g font-size="11" fill="#777777" text-anchor="end">
+    <text x="290" y="110">editor 25252</text>
+    <text x="290" y="290">editor 24884</text>
+  </g>
+
+  <!-- 985 -->
+  <rect x="300" y="82" width="472.8" height="22" fill="#b23a3a"/>
+  <text x="778" y="98" font-size="12" fill="#1a1a1a">985</text>
+  <!-- 544-715 -->
+  <rect x="300" y="132" width="261.1" height="22" fill="#e07b39"/>
+  <rect x="561.1" y="132" width="82.1" height="22" fill="#f2c27b"/>
+  <text x="649" y="148" font-size="12" fill="#1a1a1a">544-715</text>
+  <!-- 70 -->
+  <rect x="300" y="172" width="33.6" height="22" fill="#4f7cb8"/>
+  <text x="340" y="188" font-size="12" fill="#1a1a1a">70</text>
+  <!-- 35-46 -->
+  <rect x="300" y="212" width="16.8" height="22" fill="#4f7cb8"/>
+  <rect x="316.8" y="212" width="5.3" height="22" fill="#a9c1e0"/>
+  <text x="328" y="228" font-size="12" fill="#1a1a1a">35-46</text>
+  <!-- 67 -->
+  <rect x="300" y="262" width="32.2" height="22" fill="#4f7cb8"/>
+  <text x="338" y="278" font-size="12" fill="#1a1a1a">67</text>
+  <!-- 652 -->
+  <rect x="300" y="312" width="313" height="22" fill="#e07b39"/>
+  <text x="619" y="328" font-size="12" fill="#1a1a1a">652</text>
+  <!-- 43 -->
+  <rect x="300" y="352" width="20.6" height="22" fill="#4f7cb8"/>
+  <text x="326" y="368" font-size="12" fill="#1a1a1a">43</text>
+
+  <g stroke="#cccccc" stroke-width="1" stroke-dasharray="3 3">
+    <line x1="24" y1="248" x2="790" y2="248"/>
+    <line x1="24" y1="298" x2="790" y2="298"/>
+  </g>
+</svg>

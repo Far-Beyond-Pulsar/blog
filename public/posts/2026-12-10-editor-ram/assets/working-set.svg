@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <rect x="0" y="0" width="800" height="420" fill="#ffffff"/>
+  <text x="24" y="34" font-size="17" font-weight="600" fill="#1a1a1a">Editor memory in RAM, by what backs it (GB)</text>
+  <text x="24" y="56" font-size="12.5" fill="#555555">Same two levels open. Healthy: one editor at 09:56. Bloated: another, at 11:13, after 16 min of screenshot loops.</text>
+
+  <!-- axis: x0 = 150, 40 px per GB -->
+  <g stroke="#dddddd" stroke-width="1">
+    <line x1="150" y1="78" x2="150" y2="262"/>
+    <line x1="350" y1="78" x2="350" y2="262"/>
+    <line x1="550" y1="78" x2="550" y2="262"/>
+    <line x1="750" y1="78" x2="750" y2="262"/>
+  </g>
+  <g font-size="12" fill="#666666" text-anchor="middle">
+    <text x="150" y="278">0</text>
+    <text x="350" y="278">5</text>
+    <text x="550" y="278">10</text>
+    <text x="750" y="278">15 GB</text>
+  </g>
+
+  <!-- healthy -->
+  <text x="140" y="118" font-size="13" font-weight="600" fill="#1a1a1a" text-anchor="end">Healthy</text>
+  <text x="140" y="134" font-size="11.5" fill="#666666" text-anchor="end">WS 7.43 GB</text>
+  <rect x="150" y="96" width="163.6" height="46" fill="#7f9cc4"/>
+  <rect x="313.6" y="96" width="83.2" height="46" fill="#e07b39"/>
+  <rect x="396.8" y="96" width="23.2" height="46" fill="#f2c27b"/>
+  <rect x="420" y="96" width="21.2" height="46" fill="#bdbdbd"/>
+  <rect x="441.2" y="96" width="8.4" height="46" fill="#8c8c8c"/>
+  <text x="231.8" y="124" font-size="12" fill="#ffffff" text-anchor="middle">heap 4.09</text>
+  <text x="355.2" y="124" font-size="12" fill="#ffffff" text-anchor="middle">2.08</text>
+  <text x="458" y="124" font-size="12" fill="#333333">sum 7.49</text>
+
+  <!-- bloated -->
+  <text x="140" y="208" font-size="13" font-weight="600" fill="#1a1a1a" text-anchor="end">Bloated</text>
+  <text x="140" y="224" font-size="11.5" fill="#666666" text-anchor="end">WS 14.7 GB</text>
+  <rect x="150" y="186" width="288" height="46" fill="#b23a3a"/>
+  <rect x="438" y="186" width="84" height="46" fill="#7f9cc4"/>
+  <rect x="522" y="186" width="154" height="46" fill="#e07b39"/>
+  <rect x="676" y="186" width="38.8" height="46" fill="#f2c27b"/>
+  <rect x="714.8" y="186" width="29.6" height="46" fill="#bdbdbd"/>
+  <text x="294" y="214" font-size="12" fill="#ffffff" text-anchor="middle">driver objects in heap 7.2</text>
+  <text x="480" y="214" font-size="12" fill="#ffffff" text-anchor="middle">heap 2.1</text>
+  <text x="599" y="214" font-size="12" fill="#ffffff" text-anchor="middle">3.85</text>
+
+  <!-- legend -->
+  <g font-size="12" fill="#333333">
+    <rect x="24" y="300" width="14" height="14" fill="#7f9cc4"/>
+    <text x="44" y="312">Heap and private memory (Rust data; in the healthy bar, also driver objects, not split)</text>
+    <rect x="24" y="322" width="14" height="14" fill="#b23a3a"/>
+    <text x="44" y="334">NVIDIA driver objects in the default heap (~15.6 MiB segments of 608-byte objects)</text>
+    <rect x="24" y="344" width="14" height="14" fill="#e07b39"/>
+    <text x="44" y="356">Driver command memory: 32 MiB write-combined blocks (67 healthy, 125 bloated)</text>
+    <rect x="24" y="366" width="14" height="14" fill="#f2c27b"/>
+    <text x="44" y="378">Other GPU memory in system RAM (gpu-allocator host blocks: staging)</text>
+    <rect x="24" y="388" width="14" height="14" fill="#bdbdbd"/>
+    <text x="44" y="400">Mapped files and executables (dark grey: executables, healthy bar only)</text>
+  </g>
+</svg>

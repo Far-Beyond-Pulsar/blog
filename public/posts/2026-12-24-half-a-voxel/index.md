@@ -1,5 +1,5 @@
 ---
-title: "Terrain, part 3 of 6: Every level change moved the ground by half a voxel"
+title: "Voxel terrain, part 3 of 6: Every level change moved the ground by half a voxel"
 date: "2026-12-24"
 author: ["Tuafo"]
 tags: ["rust", "voxels", "level-of-detail", "terrain", "rendering", "gpu-memory", "planets", "pulsar"]
@@ -7,7 +7,7 @@ description: "Voxel terrain needs coarse blocks far away and fine ones near you,
 thumbnail: ./assets/thumb.jpg
 ---
 
-*This is part 3 of 6 about the terrain in Pulsar:*
+*This is part 3 of 6 about the voxel terrain in Pulsar:*
 
 1. [The grid and the rays](/2026-12-24-cracks-in-our-planet)
 2. [Rain, rivers and caves](/2026-12-24-mountains-with-no-rivers)

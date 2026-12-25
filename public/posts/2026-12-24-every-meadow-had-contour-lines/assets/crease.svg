@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 270" width="860" height="270" role="img" aria-label="A staircase cut from the side. At the inner corner where a flat top meets the next riser, a small circle marks a start point. One arrow goes up from the top face and out to the sun. Another starts from the riser&#x27;s face and runs into the step."><style>.bg{fill:#fcfcfb}.t{fill:#0b0b0b}.m{fill:#52514e}.g{stroke:#e1e0d9;stroke-width:1}.a{stroke:#c3c2b7;stroke-width:1}
+.s1{fill:#2a78d6}.s2{fill:#1baf7a}.s3{fill:#eda100}.s4{fill:#8a63d2}.bad{fill:#d03b3b}.l1{stroke:#2a78d6}.l2{stroke:#1baf7a}.l3{stroke:#eda100}.l4{stroke:#8a63d2}.lbad{stroke:#d03b3b}
+.box{fill:#f0efec;stroke:#c3c2b7}.soft{fill:#e6eefa;stroke:#9dbfe8}.ln{stroke:#52514e;stroke-width:1.5;fill:none}.hd{fill:#52514e}.dash{stroke-dasharray:5 4}.nofill{fill:none}
+text{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}.mono{font-family:ui-monospace,Consolas,monospace}
+@media (prefers-color-scheme: dark){.bg{fill:#1a1a19}.t{fill:#fff}.m{fill:#c3c2b7}.g{stroke:#2c2c2a}.a{stroke:#383835}.s1{fill:#3987e5}.s2{fill:#199e70}.s3{fill:#c98500}.s4{fill:#9b7be0}.bad{fill:#e05252}.l1{stroke:#3987e5}.l2{stroke:#199e70}.l3{stroke:#c98500}.l4{stroke:#9b7be0}.lbad{stroke:#e05252}.box{fill:#262624;stroke:#55544f}.soft{fill:#1c2a3d;stroke:#3b5f8c}.ln{stroke:#c3c2b7}.hd{fill:#c3c2b7}}</style>
+<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="hd"/></marker></defs><rect class="bg" width="860" height="270"/><path class="soft" d="M20 240 L20 190 L180 190 L180 140 L340 140 L340 90 L420 90 L420 240 Z"/>
+<circle cx="180" cy="190" r="16" fill="none" stroke="#e34948" stroke-width="2"/>
+<circle class="s1" cx="178" cy="187" r="4"/>
+<path class="ln" d="M178 187 L60 40" marker-end="url(#ar)"/>
+<text class="m" x="62" y="30">to the sun</text>
+<text class="t" x="205" y="215">the crease</text>
+<text class="t" x="450" y="80">The start point is on the flat top and on the</text>
+<text class="t" x="450" y="100">riser, both within rounding.</text>
+<text class="m" x="450" y="134">Bound to the top: the ray knows the slope</text>
+<text class="m" x="450" y="152">and walks past its steps.</text>
+<text class="m" x="450" y="186">Bound to the riser's other side, or to the</text>
+<text class="m" x="450" y="204">empty cell in front of it: no slope is found,</text>
+<text class="m" x="450" y="222">and the first step blocks the sun.</text></svg>

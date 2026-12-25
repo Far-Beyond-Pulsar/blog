@@ -1,5 +1,5 @@
 ---
-title: "Terrain, part 1 of 6: We deleted every patch that hid the cracks in our planet"
+title: "Voxel terrain, part 1 of 6: We deleted every patch that hid the cracks in our planet"
 date: "2026-12-24"
 author: ["Tuafo"]
 tags: ["rust", "rendering", "voxels", "terrain", "ray-tracing", "floating-point", "planets", "pulsar"]
@@ -7,7 +7,7 @@ description: "Our voxel planet is drawn in chunks, and every chunk had a small c
 thumbnail: ./assets/thumb.jpg
 ---
 
-*This is part 1 of 6 about the terrain in Pulsar:*
+*This is part 1 of 6 about the voxel terrain in Pulsar:*
 
 1. **This post:** the grid and the rays
 2. [Rain, rivers and caves](/2026-12-24-mountains-with-no-rivers)

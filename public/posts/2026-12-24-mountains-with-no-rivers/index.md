@@ -1,5 +1,5 @@
 ---
-title: "Terrain, part 2 of 6: Our hills had 5.3 dead-end pits per square kilometre and no rivers"
+title: "Voxel terrain, part 2 of 6: Our hills had 5.3 dead-end pits per square kilometre and no rivers"
 date: "2026-12-24"
 author: ["Tuafo"]
 tags: ["rust", "terrain", "erosion", "procedural-generation", "voxels", "climate", "caves", "planets", "pulsar"]
@@ -7,7 +7,7 @@ description: "We made mountains by adding noise to noise, and water had nowhere 
 thumbnail: ./assets/thumb.jpg
 ---
 
-*This is part 2 of 6 about the terrain in Pulsar:*
+*This is part 2 of 6 about the voxel terrain in Pulsar:*
 
 1. [The grid and the rays](/2026-12-24-cracks-in-our-planet)
 2. **This post:** rain, rivers and caves

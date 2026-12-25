@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="760" height="330" role="img" aria-label="A tile and its apron. A 226 cell wide window surrounds a 128 cell tile. Shaded bands show the cells spoiled by the window&#x27;s edge moving inward two cells each step and stopping before the tile. Beside it, two neighbouring windows overlap, and in the overlap both compute the same cells."><style>.bg{fill:#fcfcfb}.t{fill:#0b0b0b}.m{fill:#52514e}.g{stroke:#e1e0d9;stroke-width:1}.a{stroke:#c3c2b7;stroke-width:1}
+.s1{fill:#2a78d6}.s2{fill:#1baf7a}.s3{fill:#eda100}.s4{fill:#8a63d2}.bad{fill:#d03b3b}.l1{stroke:#2a78d6}.l2{stroke:#1baf7a}.l3{stroke:#eda100}.l4{stroke:#8a63d2}.lbad{stroke:#d03b3b}
+.box{fill:#f0efec;stroke:#c3c2b7}.soft{fill:#e6eefa;stroke:#9dbfe8}.ln{stroke:#52514e;stroke-width:1.5;fill:none}.hd{fill:#52514e}.dash{stroke-dasharray:5 4}.nofill{fill:none}
+text{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}.mono{font-family:ui-monospace,Consolas,monospace}
+@media (prefers-color-scheme: dark){.bg{fill:#1a1a19}.t{fill:#fff}.m{fill:#c3c2b7}.g{stroke:#2c2c2a}.a{stroke:#383835}.s1{fill:#3987e5}.s2{fill:#199e70}.s3{fill:#c98500}.s4{fill:#9b7be0}.bad{fill:#e05252}.l1{stroke:#3987e5}.l2{stroke:#199e70}.l3{stroke:#c98500}.l4{stroke:#9b7be0}.lbad{stroke:#e05252}.box{fill:#262624;stroke:#55544f}.soft{fill:#1c2a3d;stroke:#3b5f8c}.ln{stroke:#c3c2b7}.hd{fill:#c3c2b7}}</style>
+<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" class="hd"/></marker></defs><rect class="bg" width="760" height="330"/><rect class="soft" x="20" y="40" width="250" height="250"/>
+<rect class="box" x="72" y="92" width="146" height="146"/>
+<rect class="nofill" stroke="#2a78d6" stroke-dasharray="4 3" x="32" y="52" width="226" height="226"/>
+<rect class="nofill" stroke="#2a78d6" stroke-dasharray="4 3" x="44" y="64" width="202" height="202"/>
+<rect class="nofill" stroke="#2a78d6" stroke-dasharray="4 3" x="56" y="76" width="178" height="178"/>
+<text class="t" x="145" y="160" text-anchor="middle">the tile</text>
+<text class="m" x="145" y="180" text-anchor="middle">128 cells, kept</text>
+<text class="m" x="145" y="28" text-anchor="middle">the window, 226 cells</text>
+<text class="m" x="145" y="312" text-anchor="middle">spoiled cells move in two a step</text>
+<rect class="soft" x="318" y="66" width="226" height="226" fill-opacity="0.6"/>
+<rect class="soft" x="446" y="66" width="226" height="226" fill-opacity="0.6"/>
+<rect class="box" x="367" y="115" width="128" height="128"/>
+<rect class="box" x="495" y="115" width="128" height="128"/>
+<rect class="hd nofill" x="446" y="66" width="98" height="226" stroke="#eda100" stroke-width="2"/>
+<text class="t" x="420" y="184" text-anchor="middle">tile A</text>
+<text class="t" x="570" y="184" text-anchor="middle">tile B</text>
+<text class="m" x="495" y="34" text-anchor="middle">both windows compute this strip,</text>
+<text class="m" x="495" y="52" text-anchor="middle">and agree wherever neither edge has reached</text>
+<text class="m" x="350" y="312" text-anchor="middle">A's window</text>
+<text class="m" x="640" y="312" text-anchor="middle">B's window</text></svg>

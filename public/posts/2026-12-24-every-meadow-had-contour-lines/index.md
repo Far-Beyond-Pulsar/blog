@@ -1,5 +1,5 @@
 ---
-title: "Every meadow had contour lines on it"
+title: "Terrain, part 4 of 6: Every meadow had contour lines on it"
 date: "2026-12-24"
 author: ["Tuafo"]
 tags: ["rendering", "voxels", "terrain", "aliasing", "moire", "textures", "materials", "shaders", "pulsar"]
@@ -7,7 +7,14 @@ description: "For two weeks every gentle slope in our engine looked like a hikin
 thumbnail: ./assets/thumb.jpg
 ---
 
-*This is one of a set of posts about the terrain in Pulsar. This one is about stripes. The others are about [the grid and the rays](/2026-12-24-cracks-in-our-planet), [rivers and mountains](/2026-12-24-mountains-with-no-rivers), [levels of detail](/2026-12-24-half-a-voxel), [digging](/2026-12-24-100000-holes) and [what it all costs in a frame](/2026-12-24-terrain-in-a-frame).*
+*This is part 4 of 6 about the terrain in Pulsar:*
+
+1. [The grid and the rays](/2026-12-24-cracks-in-our-planet)
+2. [Rain, rivers and caves](/2026-12-24-mountains-with-no-rivers)
+3. [Levels of detail](/2026-12-24-half-a-voxel)
+4. **This post:** stripes in the meadows
+5. [Digging](/2026-12-24-100000-holes)
+6. [What it all costs in a frame](/2026-12-24-terrain-in-a-frame)
 
 For two weeks, every gentle slope in our engine had lines on it. Thin, dark, evenly spaced lines that ran around each hill at a constant height. On the meadows it looked like somebody had printed a hiking map on the grass. In our code there's a comment that calls them "sound waves". The floors of the craters on the Moon had rings, one inside the other.
 
@@ -323,3 +330,5 @@ So here's our answer, written down. The light on a meadow, the shadow on it, its
 - Only the grass that's painted onto the ground knows all 128 materials. Plants placed by the foliage system can tell the first 32 apart.
 - There's no ice texture, because nothing in our terrain makes ice yet.
 - The patches that break up the texture have hard borders. In a smooth world, which doesn't have blocks to hide them, you can find them if you know they're there.
+
+*Next, part 5 of 6: [100,000 holes in the ground fit in 5.6 MB](/2026-12-24-100000-holes)*

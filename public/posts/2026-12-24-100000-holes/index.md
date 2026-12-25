@@ -1,5 +1,5 @@
 ---
-title: "100,000 holes in the ground fit in 5.6 MB"
+title: "Terrain, part 5 of 6: 100,000 holes in the ground fit in 5.6 MB"
 date: "2026-12-24"
 author: ["Tuafo"]
 tags: ["rust", "voxels", "destruction", "terrain", "physics", "save-games", "signed-distance", "pulsar"]
@@ -7,7 +7,14 @@ description: "A level in which you had dug a lot took minutes to load, and chang
 thumbnail: ./assets/thumb.jpg
 ---
 
-*This is one of a set of posts about the terrain in Pulsar. This one is about digging. The others are about [the grid and the rays](/2026-12-24-cracks-in-our-planet), [rivers and mountains](/2026-12-24-mountains-with-no-rivers), [levels of detail](/2026-12-24-half-a-voxel), [stripes in the meadows](/2026-12-24-every-meadow-had-contour-lines) and [what it all costs in a frame](/2026-12-24-terrain-in-a-frame).*
+*This is part 5 of 6 about the terrain in Pulsar:*
+
+1. [The grid and the rays](/2026-12-24-cracks-in-our-planet)
+2. [Rain, rivers and caves](/2026-12-24-mountains-with-no-rivers)
+3. [Levels of detail](/2026-12-24-half-a-voxel)
+4. [Stripes in the meadows](/2026-12-24-every-meadow-had-contour-lines)
+5. **This post:** digging
+6. [What it all costs in a frame](/2026-12-24-terrain-in-a-frame)
 
 You could dig in our terrain from early on, and it was fun. You could carve a tunnel through a mountain, blow a crater into a field and build a tower on what was left. Then you saved the level, opened it again, and waited.
 
@@ -307,3 +314,5 @@ What we have is somewhere between Dreams and Voxel Tools. It suits a world that 
 - Things that you cut loose stay in the air. If you saw through a pillar, its top hangs there.
 - In a smooth world, where two materials meet, the border is ragged. One bit per corner isn't much.
 - The numbers in this post come from three machines, and most of them say which. The load time hasn't been measured on a gaming PC, where it should be shorter.
+
+*Next, part 6 of 6: [Terrain was 5 ms of a 48 ms frame](/2026-12-24-terrain-in-a-frame)*

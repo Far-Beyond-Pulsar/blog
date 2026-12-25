@@ -1,5 +1,5 @@
 ---
-title: "We deleted every patch that hid the cracks in our planet"
+title: "Terrain, part 1 of 6: We deleted every patch that hid the cracks in our planet"
 date: "2026-12-24"
 author: ["Tuafo"]
 tags: ["rust", "rendering", "voxels", "terrain", "ray-tracing", "floating-point", "planets", "pulsar"]
@@ -7,7 +7,14 @@ description: "Our voxel planet is drawn in chunks, and every chunk had a small c
 thumbnail: ./assets/thumb.jpg
 ---
 
-*This is one of a set of posts about the terrain in Pulsar. This one is about the grid and the rays. The others are about [rivers and mountains](/2026-12-24-mountains-with-no-rivers), [levels of detail](/2026-12-24-half-a-voxel), [stripes in the meadows](/2026-12-24-every-meadow-had-contour-lines), [digging](/2026-12-24-100000-holes) and [what it all costs in a frame](/2026-12-24-terrain-in-a-frame).*
+*This is part 1 of 6 about the terrain in Pulsar:*
+
+1. **This post:** the grid and the rays
+2. [Rain, rivers and caves](/2026-12-24-mountains-with-no-rivers)
+3. [Levels of detail](/2026-12-24-half-a-voxel)
+4. [Stripes in the meadows](/2026-12-24-every-meadow-had-contour-lines)
+5. [Digging](/2026-12-24-100000-holes)
+6. [What it all costs in a frame](/2026-12-24-terrain-in-a-frame)
 
 There's a kind of code that only exists because of other code. You know it when you see it. It has a comment that explains a situation nobody would think of, with a place name in it. Ours had these: "the Moon pole's box faces", "the Moon's far side", "the plane through the Moon pole's eye". Each of them was a place where we had looked at our planet, seen a pixel that was wrong, and found out why.
 
@@ -349,3 +356,5 @@ The odd part is that we'd had most of it. The exact walk existed, as patch numbe
 - **The first chunk in a new place** computes its columns from nothing. It could begin with what the coarser chunk above it already knows.
 - **The coarsest levels** are walked in straight pieces, and how many pieces was chosen by calculation. We've compared drawn pixels with exact rays on the CPU on the ground, at face edges, in caves and on planes. We've looked at the planet from space, but only looked.
 - **New timings** on one machine, with nothing else running. The numbers above come from different builds.
+
+*Next, part 2 of 6: [Our hills had 5.3 dead-end pits per square kilometre and no rivers](/2026-12-24-mountains-with-no-rivers)*

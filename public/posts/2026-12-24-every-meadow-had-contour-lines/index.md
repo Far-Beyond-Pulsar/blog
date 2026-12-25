@@ -1,5 +1,5 @@
 ---
-title: "Terrain, part 4 of 6: Every meadow had contour lines on it"
+title: "Voxel terrain, part 4 of 6: Every meadow had contour lines on it"
 date: "2026-12-24"
 author: ["Tuafo"]
 tags: ["rendering", "voxels", "terrain", "aliasing", "moire", "textures", "materials", "shaders", "pulsar"]
@@ -7,7 +7,7 @@ description: "For two weeks every gentle slope in our engine looked like a hikin
 thumbnail: ./assets/thumb.jpg
 ---
 
-*This is part 4 of 6 about the terrain in Pulsar:*
+*This is part 4 of 6 about the voxel terrain in Pulsar:*
 
 1. [The grid and the rays](/2026-12-24-cracks-in-our-planet)
 2. [Rain, rivers and caves](/2026-12-24-mountains-with-no-rivers)

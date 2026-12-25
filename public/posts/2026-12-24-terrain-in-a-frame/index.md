@@ -1,5 +1,5 @@
 ---
-title: "Terrain was 5 ms of a 48 ms frame"
+title: "Terrain, part 6 of 6: Terrain was 5 ms of a 48 ms frame"
 date: "2026-12-24"
 author: ["Tuafo"]
 tags: ["rust", "voxels", "performance", "ray-tracing", "global-illumination", "shadows", "terrain", "pulsar"]
@@ -7,7 +7,14 @@ description: "We wanted to make our terrain faster, so we split a frame and foun
 thumbnail: ./assets/thumb.jpg
 ---
 
-*This is one of a set of posts about the terrain in Pulsar. This one is about what it all costs in a frame. The others are about [the grid and the rays](/2026-12-24-cracks-in-our-planet), [rivers and mountains](/2026-12-24-mountains-with-no-rivers), [levels of detail](/2026-12-24-half-a-voxel), [stripes in the meadows](/2026-12-24-every-meadow-had-contour-lines) and [digging](/2026-12-24-100000-holes).*
+*This is part 6 of 6 about the terrain in Pulsar:*
+
+1. [The grid and the rays](/2026-12-24-cracks-in-our-planet)
+2. [Rain, rivers and caves](/2026-12-24-mountains-with-no-rivers)
+3. [Levels of detail](/2026-12-24-half-a-voxel)
+4. [Stripes in the meadows](/2026-12-24-every-meadow-had-contour-lines)
+5. [Digging](/2026-12-24-100000-holes)
+6. **This post:** what it all costs in a frame
 
 We had a list of ideas for making the terrain faster. One of our examples, a meadow and a forest made of 10 cm blocks, ran at about 20 frames per second on an RTX 3060, and that isn't good enough.
 
@@ -334,3 +341,5 @@ A frame of a planet took 28 ms there. The terrain took 3. Bounced light took 8.8
 - If a scene has hundreds of separate voxel objects, each ray asks each of them. They need a tree of their own.
 - Shaders still take up to 12 seconds to translate the first time.
 - Most of these timings were taken while the PC was also streaming its screen, and that uses the same card. We'll time the meadow again, alone, and correct this post if it changes.
+
+*This was the last part. The first one is [We deleted every patch that hid the cracks in our planet](/2026-12-24-cracks-in-our-planet).*

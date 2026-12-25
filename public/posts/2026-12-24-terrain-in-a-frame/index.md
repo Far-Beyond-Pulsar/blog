@@ -1,5 +1,5 @@
 ---
-title: "Terrain, part 6 of 6: Terrain was 5 ms of a 48 ms frame"
+title: "Voxel terrain, part 6 of 6: Terrain was 5 ms of a 48 ms frame"
 date: "2026-12-24"
 author: ["Tuafo"]
 tags: ["rust", "voxels", "performance", "ray-tracing", "global-illumination", "shadows", "terrain", "pulsar"]
@@ -7,7 +7,7 @@ description: "We wanted to make our terrain faster, so we split a frame and foun
 thumbnail: ./assets/thumb.jpg
 ---
 
-*This is part 6 of 6 about the terrain in Pulsar:*
+*This is part 6 of 6 about the voxel terrain in Pulsar:*
 
 1. [The grid and the rays](/2026-12-24-cracks-in-our-planet)
 2. [Rain, rivers and caves](/2026-12-24-mountains-with-no-rivers)

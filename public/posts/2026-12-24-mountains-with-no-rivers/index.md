@@ -1,5 +1,5 @@
 ---
-title: "Our hills had 5.3 dead-end pits per square kilometre and no rivers"
+title: "Terrain, part 2 of 6: Our hills had 5.3 dead-end pits per square kilometre and no rivers"
 date: "2026-12-24"
 author: ["Tuafo"]
 tags: ["rust", "terrain", "erosion", "procedural-generation", "voxels", "climate", "caves", "planets", "pulsar"]
@@ -7,7 +7,14 @@ description: "We made mountains by adding noise to noise, and water had nowhere 
 thumbnail: ./assets/thumb.jpg
 ---
 
-*This is one of a set of posts about the terrain in Pulsar. This one is about rain, rivers and caves. The others are about [the grid and the rays](/2026-12-24-cracks-in-our-planet), [levels of detail](/2026-12-24-half-a-voxel), [stripes in the meadows](/2026-12-24-every-meadow-had-contour-lines), [digging](/2026-12-24-100000-holes) and [what it all costs in a frame](/2026-12-24-terrain-in-a-frame).*
+*This is part 2 of 6 about the terrain in Pulsar:*
+
+1. [The grid and the rays](/2026-12-24-cracks-in-our-planet)
+2. **This post:** rain, rivers and caves
+3. [Levels of detail](/2026-12-24-half-a-voxel)
+4. [Stripes in the meadows](/2026-12-24-every-meadow-had-contour-lines)
+5. [Digging](/2026-12-24-100000-holes)
+6. [What it all costs in a frame](/2026-12-24-terrain-in-a-frame)
 
 Here is a 32 km square of our default planet, from straight above, as we used to make it. Next to it is the same square as it is made now.
 
@@ -318,3 +325,5 @@ Games mostly do erosion in the editor. You run a tool on a map of a few square k
 - A tile costs 22 ms of a core. We haven't tried to run the rain on the graphics card. It would have to give the same bits on every card, and we gave up on that for floating point.
 - Cave floors are made of the same rock as the walls. They should have gravel, or mud.
 - Everything here was timed on one graphics card, an RTX 3060, and the times on the processor are rounded.
+
+*Next, part 3 of 6: [Every level change moved the ground by half a voxel](/2026-12-24-half-a-voxel)*

@@ -21,7 +21,7 @@ By the afternoon, after the shading fix described below, the same camera showed 
 
 Left is the classic mesh. Right is Clade. Drag the line. The trunk, the branches and the leaves match closely.
 
-Clade is how the engine draws a plant when you are close to it: a trunk, plus branch and leaf pieces that are drawn many times over, each piece with its own cooked levels of detail, culled and rasterized on the GPU, so that the result is indistinguishable from the full plant (the composed source, defined below) and costs less. The forest it is built for is the reference layout in our bench project: 4,007,012 trees of six kinds and 147,532 ground-cover instances. Draw every plant as its full classic mesh, one copy per plant, nothing culled, nothing simplified, and no instancing counted as a saving, and the frame is 5,024,825,533,639 triangles, about 5.02 trillion. That is the number in the title. The bug turned out to have nothing to do with plants, and it is the best story in this post, so it gets its own section after the Clade ones. Before it makes sense, though, you need to know why a beech is drawn as 743 separate things.
+Clade is how the engine draws a plant when you are close to it: a trunk, plus branch and leaf pieces that are drawn many times over, each piece with its own cooked levels of detail, culled and rasterized on the GPU, so that the result is indistinguishable from the full plant (the composed source, defined below) and costs less. The forest it is built for is the reference layout in our bench project: 4,007,012 trees of six kinds and 147,532 ground-cover instances. Draw every plant as its full classic mesh, one copy per plant, nothing culled, nothing simplified, and no instancing counted as a saving, and the frame is 5,024,825,533,639 triangles, about 5.02 trillion. That is the number in the title. What a frame actually draws is far smaller: at eye level in the start clearing we measured about 31 million triangles of plants, 2.3 million of them from Clade ([the table is near the end](#what-one-frame-of-the-forest-draws)). The bug turned out to have nothing to do with plants, and it is the best story in this post, so it gets its own section after the Clade ones. Before it makes sense, though, you need to know why a beech is drawn as 743 separate things.
 
 | Plant | Triangles in its mesh | Instances | Triangles in the forest |
 |---|---|---|---|
@@ -492,6 +492,20 @@ What is in the window but empty is easy to read off the screenshot. Several rows
 The first slice, a read-only viewer, was built earlier and its tests still stand. It opens a `.plantsrc` or `.clade` in a docked tab. All 17 bench plants open; beech_B opens in 0.05 s. To get the cook report out, the cook gained a reporting variant, and a test checks that it writes byte-for-byte the same `.clade` as the plain cook for hazel_B and beech_B.
 
 Editing is the third job, and it is the least seen. Its edits live in one file, `<name>.plantedit`, a layer beside the untouched `.plantsrc`: the per-plant overrides, plus moved, deleted and added placements, in the order they were made so that undo survives a save and reload. Placements are keyed by their prototype and authored position rather than by index, so a re-import that reorders the source keeps every edit; an edit whose placement is gone is shown as an orphan, never dropped silently. Unit tests cover those: undoing every edit gives the source back exactly, and reordering the prototypes keeps every edit. The selection and drag are wired to the editor's undo history, one undo step per drag. We haven't watched a drag in the viewport. One consequence is unresolved: the classic mesh and the impostor are made from the original import, so after a placement edit the far tree is the unedited plant, and the editor says so in a warning until the impostor is baked from the Clade. The A/B gate panel and the species editor come after, as C4 and C5.
+
+## What one frame of the forest draws
+
+We read these from the editor on 25 December, on an RTX 4090, with fog off, the hand-over to impostors at 320 pixels, a 3052x1169 viewport rendered at 2045x784 and upscaled, and the camera held still at three of our bench stations.
+
+| Station | Near trees (Clade) | Shrubs and ground cover (full meshes) | Far plants (impostors) | Total |
+|---|---|---|---|---|
+| Floor, eye level | 2,340,000 | 27,418,646 | 1,261,000 (105,086 boxes) | 31,020,000 |
+| Canopy, 38 m up | 257,000 | 0 | 1,249,000 (104,102 boxes) | 1,506,000 |
+| Ridge, 160 m up | 0 | 0 | 915,000 (76,221 boxes) | 915,000 |
+
+At the floor station the same frame with Clade switched off draws 61.7 million triangles of near plants where Clade and the shrubs together draw 29.8 million, so the near trees went from about 34.3 million to 2.3 million. Most of what is left there is shrubs and grass, which Clade does not touch yet.
+
+How to repeat it: open `forest_ref_layout.level` with virtual geometry on for the tree layer, hold the camera at a station, call the `clade_frame_report` tool over the editor's MCP server twice a few seconds apart and take `triangles`; then read `foliage.stored.near_triangles` and `foliage.stored.as_impostors` from `show_performance`. An impostor is one box of 12 triangles. Clade's number is what its cull emits, after culling; the other two are what is submitted after view culling. Shadow casters and the terrain are not counted.
 
 ## Where this leaves Clade
 

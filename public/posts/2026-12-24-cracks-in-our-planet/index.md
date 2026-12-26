@@ -1,6 +1,6 @@
 ---
 title: "Voxel terrain, part 1 of 6: We deleted every patch that hid the cracks in our planet"
-date: "2026-12-24"
+date: "2026-12-19"
 author: ["Tuafo"]
 tags: ["rust", "rendering", "voxels", "terrain", "ray-tracing", "floating-point", "planets", "pulsar"]
 description: "Our voxel planet is drawn in chunks, and every chunk had a small coordinate frame of its own. Two frames never quite agreed about the side they shared, so we had written eight separate mechanisms to hide the slits. One commit replaced them with a single grid measured from your eye, and took out twice as many lines as it put in. A driver still loses blocks of pixels now and then, and we don't know why."

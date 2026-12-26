@@ -1,6 +1,6 @@
 ---
 title: "Voxel terrain, part 3 of 6: Every level change moved the ground by half a voxel"
-date: "2026-12-24"
+date: "2026-12-21"
 author: ["Tuafo"]
 tags: ["rust", "voxels", "level-of-detail", "terrain", "rendering", "gpu-memory", "planets", "pulsar"]
 description: "Voxel terrain needs coarse blocks far away and fine ones near you, and every time one replaces the other the ground jumps. We had about 3,400 lines of rules to hide it. A finished chunk was quietly cutting short every fade around it. One rule and one memory budget do the job now in about 1,300 lines. It uses more video memory than before, and in block worlds the ground still jumps."

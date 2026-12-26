@@ -35,13 +35,11 @@ Everything slow happens elsewhere. Files of up to 10 seconds are decoded whole a
 
 The signal processing itself is [Quasar's](/2026-08-02-quasar-spatial-audio-engine), our spatial audio engine. That's a detail with a small story attached, further down.
 
-Here's what it sounds like. We made a street with 1,000 sounds along it, 960 of them crickets, and walked down it. This recording mixes only 64 at a time, to make it harder. When you come to a fountain, it's been running all along.
-
-<audio controls src="./assets/walk-1000-sounds.mp3" style="width:100%"></audio>
+Here's what that looks like. We made a street with 1,000 sounds along it, 960 of them crickets, walked down it and recorded what came out. The mixer was allowed only 64 at a time, to make it harder. When you come to a fountain, it's been running all along.
 
 ![Top: a path seen from above with about a thousand dots around it. The 64 nearest and loudest, close around the walker, are blue. Bottom: loudness over 44 seconds, with a peak where a car passes at 14 s and silence for the pause at 28 s](./assets/walk.svg)
 
-*44 seconds, best with headphones. The silence at 28 seconds is the pause that we get to at the end of this post: everything stops, and then goes on from the same place.*
+*The walk takes 44 seconds. The silence at 28 seconds is the pause that we get to at the end of this post: everything stops, and then goes on from the same place.*
 
 ## What the 256 share
 

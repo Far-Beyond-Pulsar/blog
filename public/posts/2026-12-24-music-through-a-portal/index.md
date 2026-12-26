@@ -124,10 +124,6 @@ Far away it's the plain window in the sphere. Close by, where that formula would
 
 At a distance the room answers with almost nothing, and the music sits in its opening like a picture in a frame. As you walk up to it, the other room's echo opens up around you, quickly, over the last two metres. When you're through, it's all of it. Nobody designed that effect. It comes out of the size of a window.
 
-<audio controls src="./assets/portal-demo.mp3" style="width:100%"></audio>
-
-*The walk, one minute long, recorded after the fixes. Use headphones, or at least two speakers.*
-
 ![Two rooms that are 60 m apart, joined by a portal, in the editor. The blue room is behind the opening, and the icon in it is a sound source that stands there. (The faint squares are how the editor marks a portal. They aren't in the game.)](./assets/portal-room.jpg)
 
 ## Half a second of nothing

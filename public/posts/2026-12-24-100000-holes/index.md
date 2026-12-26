@@ -1,6 +1,6 @@
 ---
 title: "Voxel terrain, part 5 of 6: 100,000 holes in the ground fit in 5.6 MB"
-date: "2026-12-24"
+date: "2026-12-23"
 author: ["Tuafo"]
 tags: ["rust", "voxels", "destruction", "terrain", "physics", "save-games", "signed-distance", "pulsar"]
 description: "A level in which you had dug a lot took minutes to load, and changing one setting of the terrain threw all your digging away. A dug world is now the untouched world plus one list of digs, and the picture, the physics and the save file all read that list. It loads in seconds. The list stays in memory for ever, though, and small holes still vanish when you look at them from far away."

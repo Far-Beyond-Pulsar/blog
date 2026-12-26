@@ -1,6 +1,6 @@
 ---
 title: "Voxel terrain, part 2 of 6: Our hills had 5.3 dead-end pits per square kilometre and no rivers"
-date: "2026-12-24"
+date: "2026-12-20"
 author: ["Tuafo"]
 tags: ["rust", "terrain", "erosion", "procedural-generation", "voxels", "climate", "caves", "planets", "pulsar"]
 description: "We made mountains by adding noise to noise, and water had nowhere to go on them. Now each tile of the planet is worn by twenty steps of rain, in a window of its own, and comes out the same whatever its neighbours are doing. It finds real valleys and real rivers. It also leaves closed basins a few kilometres wide that we did not put there, and it knows nothing about lakes."

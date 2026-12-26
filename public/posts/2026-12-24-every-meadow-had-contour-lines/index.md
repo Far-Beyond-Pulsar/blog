@@ -1,6 +1,6 @@
 ---
 title: "Voxel terrain, part 4 of 6: Every meadow had contour lines on it"
-date: "2026-12-24"
+date: "2026-12-22"
 author: ["Tuafo"]
 tags: ["rendering", "voxels", "terrain", "aliasing", "moire", "textures", "materials", "shaders", "pulsar"]
 description: "For two weeks every gentle slope in our engine looked like a hiking map. The ground was fine. A hill made of 10 cm steps, seen through a grid of pixels, makes stripes whenever one part of the picture takes a step for a wall. We've removed that mistake from the light, the shadows, the colour and the textures. Then it came back on one laptop, for two reasons that had nothing to do with the first."

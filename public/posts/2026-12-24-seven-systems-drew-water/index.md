@@ -1,6 +1,6 @@
 ---
 title: "Seven systems drew water and none of them could fill a bucket"
-date: "2026-12-24"
+date: "2026-12-28"
 author: ["Tuafo"]
 tags: ["rust", "fluids", "simulation", "gameplay", "voxels", "wgsl", "architecture", "pulsar"]
 description: "We had an ocean with real waves, clouds on a planet, two kinds of fog and a neural smoke solver, and a player couldn't scoop up a litre of any of it. Now a pond can be dug into, drained and carried away, with the amount exact to the last drop, and it costs nothing until somebody touches it. It's saved with the game and a crate floats in it. Oil doesn't."

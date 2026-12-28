@@ -317,7 +317,7 @@ Games mostly do erosion in the editor. You run a tool on a map of a few square k
 ## What is not done
 
 - **There are no lakes.** A basin that can't drain should fill up to its lowest pass and spill over. We know which basins those are, and there's nothing that puts water in them.
-- The rivers in the pictures are coloured ground. They have a bed, a width and an amount of water, and there isn't any water in them yet. We have water that flows, and nobody has connected the two.
+- The rivers in the pictures are coloured ground. They have a bed, a width and an amount of water, and there isn't any water in them yet. We have [water that flows](/2026-12-24-seven-systems-drew-water), and nobody has connected the two.
 - The large closed basins above need an explanation, and then probably a fix.
 - Twenty steps are few. A real river evens out its whole course, and ours only knows its bed from one level to the next. If you follow one for a long time, you'll find stretches that are too steep and stretches that are too flat.
 - Where six faces of the planet meet, two sets of tiles are blended over eight cells. The ground is continuous there. A valley that crosses such an edge can get shallow for 400 m.

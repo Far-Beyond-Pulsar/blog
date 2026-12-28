@@ -109,6 +109,8 @@ The door is where you see it best. These are 50 people from the prototype, 25 fr
 
 *Half a minute, at the speed it happens. After 25 seconds, 8 people have arrived with the formula and 42 with the network.*
 
+In the engine the same door jammed at first. After 25 seconds, one or two of the 50 had come through. There were two causes. People who touched kept the push as speed, so they bounced off each other. And everyone has a body in the physics, and in the opening those bodies stopped each other. With both fixed, 47 to 50 of the 50 are through after 25 seconds. The price is that in the door they stand about 5 cm inside each other's space, for a body 90 cm across.
+
 ## A goal nobody can reach
 
 A route used to take 4.5 ms for 700 metres. That's a lot for one person, though you could spread it out.
@@ -279,5 +281,4 @@ For a while, some of them had no legs. That's [a story of its own](/2026-12-24-n
 - The network has only met people of about one size who all give way. Larger bodies are described to it as if they were that size, and we don't know how far that stretches.
 - An NPC who was pushed aside while standing doesn't walk back to where it stood.
 - A walkable map that follows the player through a world larger than its box, and one for the side of a planet.
-- In the engine, a door can still jam. When we built the scene of that video as a level, 25 people against 25, the two groups got stuck in the doorway, and after 15 seconds one or two had come through. The prototype clears it. We don't know yet what's different.
 - They are all the same person.

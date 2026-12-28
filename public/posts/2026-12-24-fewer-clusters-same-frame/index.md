@@ -1,6 +1,6 @@
 ---
 title: "We drew up to 94% fewer clusters and the frame took just as long"
-date: "2026-12-24"
+date: "2026-12-28"
 author: ["Tuafo"]
 tags: ["rust", "wgsl", "rendering", "virtual-geometry", "culling", "performance", "profiling", "pulsar"]
 description: "Our virtual geometry decided what to draw with bounds three to six times too large. Tight ones removed up to 94% of the clusters, and the frame came out between 5% faster and 5% slower. The old version had been hiding its waste by quietly drawing crowded places coarser. Once we'd found that, culling and drawing got 1.2 to 7 times faster. A two-second hitch went away and we still don't know why."

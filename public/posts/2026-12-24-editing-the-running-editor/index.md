@@ -1,6 +1,6 @@
 ---
 title: "We changed the editor's code while it was running"
-date: "2026-12-24"
+date: "2026-12-28"
 author: ["Tuafo"]
 tags: ["rust", "hot-reload", "linker", "debugger", "msvc", "codegen", "windows", "linux", "tooling", "pulsar"]
 description: "You save a Rust file of the engine and the open editor has it, without a restart. We compile one crate, find the functions that changed and write jumps into the running program, the way a debugger would. On a Windows release build a render pass takes 4 seconds and an editor panel still takes 68. A new struct field needs a new start, and so did two out of three of our recent commits."

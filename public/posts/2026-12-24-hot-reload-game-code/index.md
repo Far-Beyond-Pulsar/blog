@@ -225,4 +225,4 @@ Each patch stays in memory and costs its size, a little over 100 KB in the runs 
 - macOS isn't supported. Its loader refuses our stand-in file.
 - Play in the editor works in another way and doesn't have this yet. Neither do phones, headsets, or a game running as several copies for multiplayer.
 - A shipping build contains none of it, and that's meant to stay so.
-- The engine itself is a different and much harder case. It'll get a post of its own.
+- The engine itself is a different and much harder case. It has [a post of its own](/2026-12-24-editing-the-running-editor).

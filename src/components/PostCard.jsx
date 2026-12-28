@@ -7,7 +7,7 @@ const BASE = process.env.NEXT_PUBLIC_CUSTOM_BASE_PATH || '';
 function formatDate(dateStr) {
   if (!dateStr) return '';
   const d = new Date(dateStr);
-  return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
 function AuthorStack({ authors, size = 20 }) {
